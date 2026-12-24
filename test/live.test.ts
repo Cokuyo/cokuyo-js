@@ -78,7 +78,7 @@ async function askedAfter(line: Line): Promise<[id: bigint, subscription: number
   return [id, subscription, Number(mode.value.afterSeq)];
 }
 
-// It is measured, so nothing else runs meanwhile.
+// These are measured or keep the process busy, so nothing else runs meanwhile.
 test("a server that stops is looked for at once", async (t) => {
   const plant = await Plant.start(t);
   const client = await plant.client();
@@ -91,6 +91,44 @@ test("a server that stops is looked for at once", async (t) => {
     if (reason === GoodbyeReason.SHUTTING_DOWN) {
       assert(performance.now() - begun < 500);
     }
+  }
+});
+
+test("a program that was busy does not take the server for dead", async (t) => {
+  const plant = await Plant.start(t);
+  const client = await plant.client();
+  client.read(7).catch(() => {});
+  const line = await plant.nextLine();
+  await line.hello();
+  line.welcome(100);
+  await line.asked("readValues");
+  line.say({ case: "ping", value: {} });
+  const begun = performance.now();
+  while (performance.now() - begun < 500) {}
+  assert.equal((await line.hear())?.case, "pong");
+});
+
+test("many variables are asked for in parts", async (t) => {
+  const plant = await Plant.start(t);
+  const client = await plant.client();
+  const beginning = client.follow(Array.from({ length: 20_001 }, (_, index) => index + 1));
+  const [line] = await plant.enter();
+  const [id, { ids, subscription }] = await line.asked("subscribe");
+  assert.equal(ids.length, 10_000);
+  line.open(
+    id,
+    ids.map((id) => [Number(id), 0]),
+  );
+  for (const size of [10_000, 1]) {
+    const [id, more] = await line.asked("addVariables");
+    assert.equal(more.subscription, subscription);
+    assert.equal(more.ids.length, size);
+    const variables = more.ids.map((id) => current(Number(id), 0));
+    line.reply(id, { case: "addVariables", value: { variables } });
+  }
+  const following = await soon(beginning);
+  for (let count = 0; count < 20_001; count += 1) {
+    assert.deepEqual(await next(following), [0, true]);
   }
 });
 
@@ -207,30 +245,6 @@ suite("following", { concurrency: true }, () => {
     line.reply(again, { case: "subscribe", value: { variables: [missing()] } });
     assert.equal((await news(following)).type, "lost");
     await assert.rejects(soon(following.next()), NothingLeftError);
-  });
-
-  test("many variables are asked for in parts", async (t) => {
-    const plant = await Plant.start(t);
-    const client = await plant.client();
-    const beginning = client.follow(Array.from({ length: 20_001 }, (_, index) => index + 1));
-    const [line] = await plant.enter();
-    const [id, { ids, subscription }] = await line.asked("subscribe");
-    assert.equal(ids.length, 10_000);
-    line.open(
-      id,
-      ids.map((id) => [Number(id), 0]),
-    );
-    for (const size of [10_000, 1]) {
-      const [id, more] = await line.asked("addVariables");
-      assert.equal(more.subscription, subscription);
-      assert.equal(more.ids.length, size);
-      const variables = more.ids.map((id) => current(Number(id), 0));
-      line.reply(id, { case: "addVariables", value: { variables } });
-    }
-    const following = await soon(beginning);
-    for (let count = 0; count < 20_001; count += 1) {
-      assert.deepEqual(await next(following), [0, true]);
-    }
   });
 
   test("it stops when nobody follows", async (t) => {

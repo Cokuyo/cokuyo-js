@@ -36,6 +36,9 @@ const CONNECTING = 10_000;
 /** How many times the interval between two pings may pass without hearing anything. */
 const MISSED_PINGS = 3;
 
+/** How long to read what may be waiting, before taking the server for dead. */
+const LAST_CHANCE = 100;
+
 /** What the server asks for when it does not say, in milliseconds. */
 const PING_INTERVAL = 10_000;
 
@@ -150,10 +153,13 @@ export class Socket {
     }
   }
 
-  #checkSilence(): void {
+  #checkSilence(isLastChance = false): void {
     const left = this.#heard + this.#silence - performance.now();
     if (left > 0) {
       this.#stopListening = after(left, () => this.#checkSilence());
+    } else if (!isLastChance) {
+      // If the program was busy, what the server said is still to be read.
+      this.#stopListening = after(LAST_CHANCE, () => this.#checkSilence(true));
     } else {
       this.fail(failure(new NotConnectedError("the server has said nothing for too long")));
     }
