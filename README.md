@@ -1,2 +1,100 @@
-# cokuyo-js
-Official TypeScript/JavaScript SDK for Cokuyo.
+# cokuyo
+
+The JavaScript and TypeScript SDK of [Cokuyo](https://github.com/Cokuyo), a SCADA
+platform. It follows, reads and writes the variables of a plant.
+
+```sh
+npm install cokuyo
+```
+
+```js
+import { connect } from "cokuyo";
+
+const plant = await connect("https://planta-norte", { token });
+
+await plant.write("/north/pump1/start", true);
+const { value } = await plant.read("/north/line1/temperature");
+console.log(value?.data);
+
+for await (const news of await plant.follow(["/north/line1/temperature"])) {
+  if (news.type === "update") {
+    console.log(news.name, news.value?.data, "up to date:", news.isCurrent);
+  } else {
+    console.log(news.name, "is no longer followed:", news.error.message);
+  }
+}
+```
+
+It does the same as the [Rust SDK](https://github.com/Cokuyo/cokuyo-rust) when the network
+fails. The administration of a plant (its tree, users and roles) is not in it yet. Until
+version 1.0, anything may change.
+
+It needs Node.js 22 or later, or a browser of today, and it is an ES module.
+
+## When the connection is lost
+
+The SDK connects again by itself, first after about a second and then less often, up to
+every 30 seconds.
+
+- **What is followed** goes on. Meanwhile each value is marked as not current. `follow`
+  then gives what each variable has now, and `followEvery` gives the changes that were
+  missed, in order and only once.
+- **A write without an answer** is sent again for 10 seconds, or for as long as the
+  program says, up to 10 minutes. The server knows it by its number, so it is never done
+  twice. After that it is a `WriteUnknownError`: it may be done or not.
+- **A write that the server refused** is never sent again by itself. After an order of 50
+  and another of 60, a late 50 would win.
+
+To go on after a restart of the program, keep `lastSeq` with your own data and give it to
+`followEvery(..., { after: lastSeq })`. The SDK keeps nothing on disk.
+
+To show how the connection is, look at `plant.connection`, or give `connect` a function:
+`connect(address, login, { onConnection: ({ state }) => console.log(state) })`.
+
+## In a browser
+
+It works in the pages that the server itself serves. A server refuses those of any other
+site.
+
+```js
+const plant = await connect(location.origin, { email, password });
+// Later, or in another tab: with the session that is already there.
+const same = await connect(location.origin, "session");
+```
+
+The session is in a cookie that no code of the page can read. It lasts until
+`plant.logOut()`, or until the server ends it.
+
+## Whom to trust
+
+A browser trusts what its system trusts. Node.js brings a list of its own, and a server at
+a plant often has its own certificate. Give Node.js the authority of the plant when the
+program starts:
+
+```sh
+NODE_EXTRA_CA_CERTS=plant.crt node program.js
+```
+
+Or, if the authority is installed in the system, `node --use-system-ca program.js`.
+
+## Numbers
+
+An integer of Cokuyo has 64 bits. It is a `number`, or a `bigint` when it is beyond
+`Number.MAX_SAFE_INTEGER`, where a `number` would be another one. Every time and wait is in
+milliseconds.
+
+## Examples
+
+They read the address and the token from `COKUYO_ADDRESS` and `COKUYO_TOKEN`.
+
+```sh
+node examples/watch.js /north/line1/temperature
+node examples/write.js /north/pump1/speed 1200
+node examples/count.js /north/line1/boxes
+```
+
+## License
+
+MIT; see [LICENSE](https://github.com/Cokuyo/cokuyo-js/blob/main/LICENSE). The files of
+`dist/generated/google` are of Google, under the Apache 2.0 license; see
+[LICENSE-APACHE](https://github.com/Cokuyo/cokuyo-js/blob/main/LICENSE-APACHE).
