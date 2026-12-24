@@ -1,0 +1,67 @@
+{
+  "name": "cokuyo",
+  "version": "0.1.0",
+  "description": "Client of the Cokuyo SCADA platform: follow, read and write the variables of a plant, in Node.js and in the browser.",
+  "keywords": [
+    "cokuyo",
+    "scada",
+    "industrial",
+    "automation",
+    "iot"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Cokuyo/cokuyo-js.git"
+  },
+  "homepage": "https://github.com/Cokuyo/cokuyo-js#readme",
+  "bugs": "https://github.com/Cokuyo/cokuyo-js/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#websocket": {
+      "types": "./dist/websocket/native.d.ts",
+      "browser": "./dist/websocket/native.js",
+      "node": "./dist/websocket/node.js",
+      "default": "./dist/websocket/native.js"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "LICENSE-APACHE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.js",
+    "build": "npm run generate && tsc",
+    "check": "biome ci --error-on-warnings && tsc -p test && publint --strict",
+    "test": "node --test \"test/*.test.ts\"",
+    "test:browser": "node --test \"test/browser/*.test.ts\"",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@bufbuild/buf": "^1.76.0",
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "publint": "^0.3.25",
+    "typescript": "^7.1.2"
+  }
+}

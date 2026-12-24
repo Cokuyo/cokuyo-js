@@ -1,0 +1,317 @@
+import { Auth, type Login } from "./auth.js";
+import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors.js";
+import { Following, FollowingEvery } from "./following.js";
+import { Every } from "./live/every.js";
+import { anotherAnswer, each, Latest } from "./live/latest.js";
+import { type Connection, Live, PATIENCE } from "./live/live.js";
+import { MAX_ITEMS, Names } from "./live/names.js";
+import { Http, serverUrl } from "./rest.js";
+import {
+  checkVariable,
+  type Data,
+  type Reading,
+  reading,
+  type Stored,
+  safe,
+  type VariableRef,
+  variables,
+  writeData,
+} from "./values.js";
+
+/** How long the server remembers a write, so that sending it again does nothing. */
+const REMEMBERED = 10 * 60_000;
+
+/** The most that the server takes as the interval of a subscription. */
+const MAX_INTERVAL = 2 ** 32 - 1;
+
+/** What {@link connect} may be told. */
+export interface ConnectOptions {
+  /**
+   * Called each time that the live connection changes, for a program that shows it
+   * or logs it.
+   */
+  readonly onConnection?: (connection: Connection) => void;
+}
+
+/** How long to insist. */
+export interface Patience {
+  /**
+   * How many milliseconds to insist while there is no connection: 10,000 unless it
+   * is given.
+   */
+  readonly giveUpAfter?: number;
+}
+
+/** What {@link Client.write} may be told. */
+export interface WriteOptions {
+  /** When the value was produced. It is the time of the server unless it is given. */
+  readonly time?: Date;
+  /**
+   * How many milliseconds to insist until the server answers: 10,000 unless it is
+   * given, and 600,000 at most.
+   */
+  readonly giveUpAfter?: number;
+}
+
+/** What {@link Client.follow} may be told. */
+export interface FollowOptions extends Patience {
+  /**
+   * The shortest time between two values of a variable, in milliseconds: 100 unless
+   * it is given.
+   */
+  readonly interval?: number;
+}
+
+/** What {@link Client.followEvery} may be told. */
+export interface FollowEveryOptions extends Patience {
+  /**
+   * Begins with the changes after this batch, instead of those from now on. It is
+   * what {@link FollowingEvery.lastSeq} gave before the program was stopped.
+   */
+  readonly after?: number;
+}
+
+/** Who is logged in. */
+export interface Account {
+  readonly id: number;
+  readonly name: string;
+  /** The name of its tenant. */
+  readonly tenantName: string;
+  /** Whether the password must be changed before anything else. */
+  readonly mustChangePassword: boolean;
+}
+
+/**
+ * Logs in at a server.
+ *
+ * In a browser, only the pages of the server itself can do it, so its address is
+ * `location.origin`.
+ *
+ * @param address Such as `"https://planta-norte"` or `"planta-norte:8443"`.
+ * @throws {CokuyoError} When the server cannot be reached or refuses the login.
+ */
+export async function connect(address: string, login: Login, options: ConnectOptions = {}): Promise<Client> {
+  const auth = await Auth.logIn(new Http(serverUrl(address)), login);
+  return new Client(auth, options);
+}
+
+/** An account at work in a server. It comes from {@link connect}. */
+export class Client {
+  readonly #auth: Auth;
+  readonly #live: Live;
+
+  /** @internal */
+  constructor(auth: Auth, options: ConnectOptions) {
+    this.#auth = auth;
+    this.#live = new Live(auth, options.onConnection);
+  }
+
+  /**
+   * Reads what a variable has now, or several, once.
+   *
+   * @throws {VariablesError} When some of them cannot be read. It says which.
+   * @throws {CokuyoError} When they could not be asked for.
+   */
+  read(variable: VariableRef, options?: Patience): Promise<Reading>;
+  read(variables: Iterable<VariableRef>, options?: Patience): Promise<Reading[]>;
+  async read(
+    named: VariableRef | Iterable<VariableRef>,
+    { giveUpAfter = PATIENCE }: Patience = {},
+  ): Promise<Reading | Reading[]> {
+    checkWait("giveUpAfter", giveUpAfter);
+    const all = variables(named);
+    const readings: Reading[] = [];
+    const refused: [position: number, error: ServerError][] = [];
+    for (let position = 0; position < all.length; ) {
+      const names = new Names();
+      for (; position < all.length && !names.isFull; position += 1) {
+        names.add(position, all[position] as VariableRef);
+      }
+      const { ids, paths } = names;
+      const answer = await this.#live.ask({ case: "readValues", value: { ids, paths } }, false, giveUpAfter);
+      if (answer.case !== "readValues") {
+        throw anotherAnswer();
+      }
+      for (const [position, result] of each(names.positions, answer.value.variables)) {
+        if (result instanceof ServerError) {
+          refused.push([position, result]);
+        } else {
+          readings[position] = reading(all[position] as VariableRef, result);
+        }
+      }
+    }
+    if (refused.length > 0) {
+      refused.sort(([one], [other]) => one - other);
+      throw new VariablesError(refused.map(([position, error]) => [all[position] as VariableRef, error]));
+    }
+    return typeof named === "object" ? readings : (readings[0] as Reading);
+  }
+
+  /**
+   * Writes a value to a variable, and waits until it is stored.
+   *
+   * If the connection is lost before the answer, the same write is sent again for a
+   * while, and never done twice. A write that the server refused is not sent again:
+   * another one may have followed it, and the old value would win.
+   *
+   * @throws {WriteUnknownError} When no answer came in time, so it may be done or not.
+   * @throws {CokuyoError} When it was not done.
+   */
+  write(variable: VariableRef, value: Data, options?: WriteOptions): Promise<Stored> {
+    return this.writeAll([[variable, value]], options);
+  }
+
+  /**
+   * Writes several values at once: all of them, or none. It is as
+   * {@link Client.write}, with a `Map` or with pairs of a variable and its value.
+   */
+  async writeAll(
+    values: Iterable<readonly [variable: VariableRef, value: Data]>,
+    { time, giveUpAfter = PATIENCE }: WriteOptions = {},
+  ): Promise<Stored> {
+    checkWait("giveUpAfter", giveUpAfter);
+    if (giveUpAfter > REMEMBERED) {
+      throw new InvalidError(
+        "a write can be insisted on for 10 minutes at most, which is how long the server remembers it",
+      );
+    }
+    if (time && Number.isNaN(time.getTime())) {
+      throw new InvalidError("the time of the value is not valid");
+    }
+    const sourceTimeUs = time && { sourceTimeUs: BigInt(time.getTime()) * 1000n };
+    const writeId = crypto.getRandomValues(new BigUint64Array(1))[0] as bigint;
+    const all = Array.from(values, ([name, data]) => {
+      const variable =
+        typeof checkVariable(name) === "number"
+          ? ({ case: "id", value: BigInt(name) } as const)
+          : ({ case: "path", value: String(name) } as const);
+      return { variable: { variable }, data: { data: writeData(data) }, ...sourceTimeUs };
+    });
+    const answer = await this.#live.ask(
+      { case: "writeValues", value: { writeId, values: all } },
+      true,
+      giveUpAfter,
+    );
+    if (answer.case !== "writeValues") {
+      throw anotherAnswer();
+    }
+    return { seq: safe(answer.value.seq), writeId };
+  }
+
+  /**
+   * Follows the last value of some variables, as screens need. The first news are
+   * what each one has now.
+   *
+   * It never falls behind: when a variable changes several times before the program
+   * takes it, only the last value is given.
+   *
+   * @throws {VariablesError} When some of them cannot be followed. It says which.
+   * @throws {CokuyoError} When it could not begin.
+   */
+  async follow(
+    named: VariableRef | Iterable<VariableRef>,
+    { interval, giveUpAfter = PATIENCE }: FollowOptions = {},
+  ): Promise<Following> {
+    checkWait("giveUpAfter", giveUpAfter);
+    if (interval !== undefined) {
+      checkWait("interval", interval);
+    }
+    const rounded = interval === undefined ? undefined : Math.min(Math.round(interval), MAX_INTERVAL);
+    const latest = new Latest(some(named), rounded);
+    const { stop } = await this.#live.follow(latest, giveUpAfter);
+    return new Following(latest.feed, stop);
+  }
+
+  /**
+   * Follows every change of some variables, 10,000 at most, as programs that count or
+   * copy need.
+   *
+   * The changes are given in order and already stored. After losing the connection,
+   * it goes on where it was. A program that is slow for a while misses nothing
+   * either: the server keeps the changes.
+   *
+   * @throws {VariablesError} When some of them cannot be followed. It says which.
+   * @throws {CokuyoError} When it could not begin. It is a {@link ServerError} with
+   * `"OUT_OF_RANGE"` when the server never had the batch to go on after, as when an
+   * older copy of it was restored.
+   */
+  async followEvery(
+    named: VariableRef | Iterable<VariableRef>,
+    { after, giveUpAfter = PATIENCE }: FollowEveryOptions = {},
+  ): Promise<FollowingEvery> {
+    checkWait("giveUpAfter", giveUpAfter);
+    if (after !== undefined && !(Number.isSafeInteger(after) && after >= 0)) {
+      throw new InvalidError(`after is the number of a batch, not ${after}`);
+    }
+    const names = some(named);
+    // Two subscriptions would give the batches out of order.
+    if (names.length > MAX_ITEMS) {
+      throw new InvalidError(`every change of at most ${MAX_ITEMS} variables can be followed at once`);
+    }
+    const every = new Every(names, after);
+    const { resume, stop } = await this.#live.follow(every, giveUpAfter);
+    every.resume = resume;
+    return new FollowingEvery(every, stop);
+  }
+
+  /** How the live connection is, which programs show. They do not need it to work. */
+  get connection(): Connection {
+    return this.#live.connection;
+  }
+
+  /** Who is logged in. */
+  async account(): Promise<Account> {
+    this.#checkOpen();
+    const { account, name, tenantName, mustChangePassword } = await this.#auth.account();
+    return { id: safe(account), name, tenantName, mustChangePassword };
+  }
+
+  /**
+   * Changes the password of the person who is logged in. All their other sessions
+   * end, and this one goes on.
+   */
+  async changePassword(oldPassword: string, password: string): Promise<void> {
+    this.#checkOpen();
+    await this.#auth.changePassword(oldPassword, password);
+  }
+
+  /**
+   * Ends the session at the server, and closes the client.
+   *
+   * @throws {CokuyoError} When the server could not be told. The client goes on open.
+   */
+  async logOut(): Promise<void> {
+    this.#checkOpen();
+    await this.#auth.logOut();
+    this.close();
+  }
+
+  /**
+   * Closes the connection, and all that is followed. The session does not end. Until
+   * then, a connection that is open keeps a program of Node.js running.
+   */
+  close(): void {
+    this.#live.close();
+  }
+
+  #checkOpen(): void {
+    if (this.#live.isClosed) {
+      throw new ClosedError();
+    }
+  }
+}
+
+/** Following nothing would wait for ever. */
+function some(named: VariableRef | Iterable<VariableRef>): VariableRef[] {
+  const names = variables(named);
+  if (names.length === 0) {
+    throw new InvalidError("there is nothing to follow");
+  }
+  return names;
+}
+
+function checkWait(name: string, milliseconds: number): void {
+  if (!(typeof milliseconds === "number" && milliseconds >= 0)) {
+    throw new InvalidError(`${name} is a number of milliseconds, not ${milliseconds}`);
+  }
+}
