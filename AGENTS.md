@@ -66,3 +66,6 @@ npm run test:browser    # needs Google Chrome
 ```
 
 `npx biome check --write` formats the code.
+
+On GitHub, the Mac of the tests has an Intel processor. Run them also on one with Apple
+silicon before a pull request is merged.

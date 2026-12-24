@@ -274,7 +274,9 @@ export class Live {
         attempts += isRefused ? 0 : 1;
         continue;
       }
-      await this.#pause(Math.max(wait(attempts), typeof next === "string" ? 0 : next.after));
+      if (this.#isNeeded) {
+        await this.#pause(Math.max(wait(attempts), typeof next === "string" ? 0 : next.after));
+      }
       attempts += 1;
     }
   }
@@ -358,7 +360,8 @@ export class Live {
 
   async #bringToken(line: Line): Promise<void> {
     try {
-      const token = await this.#auth.token();
+      // Always another one: a timer may end a little before the clock says so.
+      const token = await this.#auth.token(line.token);
       if (this.#line !== line || token.secret === undefined) {
         return;
       }

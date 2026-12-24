@@ -78,6 +78,22 @@ async function askedAfter(line: Line): Promise<[id: bigint, subscription: number
   return [id, subscription, Number(mode.value.afterSeq)];
 }
 
+// It is measured, so nothing else runs meanwhile.
+test("a server that stops is looked for at once", async (t) => {
+  const plant = await Plant.start(t);
+  const client = await plant.client();
+  let [, line] = await follow(plant, client);
+  for (const reason of [GoodbyeReason.SHUTTING_DOWN, GoodbyeReason.PERMISSIONS_CHANGED]) {
+    const begun = performance.now();
+    line.goodbye(reason);
+    [line] = await plant.enter();
+    await line.asked("subscribe");
+    if (reason === GoodbyeReason.SHUTTING_DOWN) {
+      assert(performance.now() - begun < 500);
+    }
+  }
+});
+
 // They wait most of the time, so they do it together.
 suite("following", { concurrency: true }, () => {
   test("what is followed survives a cut", async (t) => {
@@ -229,8 +245,9 @@ suite("following", { concurrency: true }, () => {
     assert.equal(await line.unsubscribed(), number);
     // Nothing needs the connection, so it is not opened again.
     line.cut();
-    assert(await plant.isLeftAlone(1_500));
+    assert(await plant.isLeftAlone(500));
     assert.equal(client.connection.state, "idle");
+    assert(await plant.isLeftAlone(1_000));
 
     const [another, last] = await follow(plant, client);
     const waiting = another.next();
@@ -313,27 +330,15 @@ suite("following", { concurrency: true }, () => {
     }
   });
 
-  test("a server that stops is looked for at once", async (t) => {
-    const plant = await Plant.start(t);
-    const client = await plant.client();
-    let [, line] = await follow(plant, client);
-    for (const reason of [GoodbyeReason.SHUTTING_DOWN, GoodbyeReason.PERMISSIONS_CHANGED]) {
-      const begun = performance.now();
-      line.goodbye(reason);
-      [line] = await plant.enter();
-      await line.asked("subscribe");
-      if (reason === GoodbyeReason.SHUTTING_DOWN) {
-        assert(performance.now() - begun < 500);
-      }
-    }
-  });
-
   test("a token that ends is changed before and after", async (t) => {
     const plant = await Plant.start(t);
     plant.tokensLast = 3_000;
     const client = await plant.client();
     plant.tokensLast = 900_000;
     const [, first] = await follow(plant, client);
+    // The clock of the timers is another one, and may be ahead.
+    const now = Date.now;
+    t.mock.method(Date, "now", () => now() - 100);
     const [id, { accessToken }] = await first.asked("refreshSession");
     assert.equal(accessToken, "access-2");
     first.reply(id, { case: "refreshSession", value: {} });
@@ -379,16 +384,16 @@ suite("following", { concurrency: true }, () => {
     client.read(7).catch(() => {});
     const line = await plant.nextLine();
     await line.hello();
-    line.welcome(100);
+    line.welcome(500);
     await line.asked("readValues");
     for (let count = 0; count < 8; count += 1) {
       line.say({ case: "ping", value: {} });
       assert.equal((await line.hear())?.case, "pong");
-      await sleep(100);
+      await sleep(300);
     }
     const begun = performance.now();
     await plant.enter();
-    assert(performance.now() - begun > 200);
+    assert(performance.now() - begun > 800);
   });
 
   test("a server that is starting is waited for", async (t) => {
@@ -410,7 +415,7 @@ suite("following", { concurrency: true }, () => {
   test("following begins in time or not at all", async (t) => {
     const plant = await Plant.start(t);
     const client = await plant.client();
-    const beginning = client.follow(7, { giveUpAfter: 300 });
+    const beginning = client.follow(7, { giveUpAfter: 1_000 });
     beginning.catch(() => {});
     const [line] = await plant.enter();
     const [id] = await line.asked("subscribe");
