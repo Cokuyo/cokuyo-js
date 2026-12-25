@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, type IncomingHttpHeaders, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { pipeline, Readable } from "node:stream";
 import type { TestContext } from "node:test";
 import { create, type DescMessage, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { type WebSocket, WebSocketServer } from "ws";
@@ -92,7 +93,11 @@ export interface Asked {
 }
 
 /** An answer: the status, the type of its body and the body. */
-export type Answer = readonly [status: number, headers: Record<string, string>, body: Uint8Array | string];
+export type Answer = readonly [
+  status: number,
+  headers: Record<string, string>,
+  body: Uint8Array | string | Readable,
+];
 
 export function message<T extends DescMessage>(status: number, schema: T, init: MessageInitShape<T>): Answer {
   return [status, { "content-type": PROTOBUF }, toBinary(schema, create(schema, init))];
@@ -146,7 +151,13 @@ export class Plant {
       };
       this.requests.push(asked);
       const [status, headers, body] = (await this.answer(asked)) ?? this.#answer(asked);
-      response.writeHead(status, headers).end(body);
+      response.writeHead(status, headers);
+      if (body instanceof Readable) {
+        // One that fails cuts the connection.
+        pipeline(body, response, () => {});
+      } else {
+        response.end(body);
+      }
     });
     this.#live = new WebSocketServer({ server, path: "/api/v1/live" });
     this.#live.on("connection", (socket, request) => this.#lines.add(new Line(socket, request.headers)));

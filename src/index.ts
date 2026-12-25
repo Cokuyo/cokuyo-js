@@ -8,6 +8,7 @@
  * - {@link Client.followEvery} gives every change, in order, as programs that count
  *   or copy need.
  * - {@link Client.read} and {@link Client.write} do it once.
+ * - {@link Client.history} gives what they had in the past, for a chart or a report.
  *
  * @module
  */
@@ -38,6 +39,16 @@ export {
   WriteUnknownError,
 } from "./errors.js";
 export type { Following, FollowingEvery } from "./following.js";
+export type {
+  DownloadOptions,
+  HistoryGap,
+  HistoryInterval,
+  HistoryOptions,
+  HistoryRange,
+  HistorySeries,
+  Moment,
+  Past,
+} from "./history.js";
 export type { Connection } from "./live/live.js";
 export type {
   Batch,

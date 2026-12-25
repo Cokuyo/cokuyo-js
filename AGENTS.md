@@ -13,6 +13,7 @@ src/client.ts        connect and Client
 src/auth.ts          logging in and sessions, with a token or with the cookie of a browser
 src/rest.ts          the request channel; its paths come from the definitions
 src/values.ts        values and news, and how they are on the wire
+src/history.ts       the past values, and their download
 src/errors.ts        the errors
 src/following.ts     what a program iterates
 src/live/            the live channel

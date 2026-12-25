@@ -1,7 +1,7 @@
 # cokuyo
 
 The JavaScript and TypeScript SDK of [Cokuyo](https://github.com/Cokuyo), a SCADA
-platform. It follows, reads and writes the variables of a plant.
+platform. It follows, reads and writes the variables of a plant, and gives their history.
 
 ```sh
 npm install cokuyo
@@ -64,6 +64,21 @@ const same = await connect(location.origin, "session");
 
 The session is in a cookie that no code of the page can read. It lasts until
 `plant.logOut()`, or until the server ends it.
+
+## The history
+
+```js
+// What each hour was like, since the first of December at the plant.
+const { series } = await plant.history("/north/pump1/speed", { from: "2026-12-01", every: "1h" });
+
+// The same as a file, in Node.js.
+const file = await plant.downloadHistory("/north/pump1/speed", { from: "2026-12-01", every: "1h" });
+await writeFile("december.csv", file);
+```
+
+Without `every`, `history` gives what a chart needs: each value of the variables that have
+few, and intervals of the others. `historyValues` gives each one, in pages. When a download
+is cut, reading it fails, so a part of the file is never taken for the whole.
 
 ## Whom to trust
 
