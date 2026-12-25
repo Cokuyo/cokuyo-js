@@ -125,6 +125,27 @@ of the configuration and logins need the permission `Audit`.
 outside the server and give it back the next time: then not even whoever can write on its
 disk can make up another trail.
 
+## The rest of the API
+
+`plant.api` has the tree of variables, users, roles, service accounts, integrations, plant
+gateways and settings, with the services and the messages of `cokuyo/api`:
+
+```js
+import { NamespaceService } from "cokuyo/api";
+
+const tree = plant.api(NamespaceService);
+const { ids, total } = await tree.findVariables({ recursive: true, text: "pump3 temperature" });
+const { created } = await tree.editNamespace({
+  edits: [{ edit: { case: "createFolder", value: { name: "north" } } }],
+});
+```
+
+The messages are those of the protocol: ids are `bigint`, and times are in microseconds. Each
+call is sent once, so if the connection fails, what was asked may be done or not.
+
+A `ServerError` has the explanation of the server in English. To explain it in another
+language, use its `reason`, such as `"NAME_TAKEN"`, and its `details`.
+
 ## Whom to trust
 
 A browser trusts what its system trusts. Node.js brings a list of its own, and a server at

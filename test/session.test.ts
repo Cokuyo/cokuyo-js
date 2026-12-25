@@ -28,6 +28,10 @@ test("a token that is refused is changed for another once", async (t) => {
     name: "Ana",
     tenantName: "North plant",
     mustChangePassword: false,
+    email: undefined,
+    roles: [],
+    preferences: {},
+    passwordLength: 0,
   });
   const proofs = () => plant.asked("me").map(({ proof }) => proof);
   assert.deepEqual(proofs(), ["access-1", "access-2"]);

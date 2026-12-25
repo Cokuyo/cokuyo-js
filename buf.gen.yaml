@@ -3,10 +3,7 @@ clean: true
 inputs:
   - directory: proto
     paths:
-      - proto/cokuyo/v1/auth_service.proto
-      - proto/cokuyo/v1/events_service.proto
-      - proto/cokuyo/v1/history_service.proto
-      - proto/cokuyo/v1/live.proto
+      - proto/cokuyo
 plugins:
   - local: protoc-gen-es
     out: src/generated

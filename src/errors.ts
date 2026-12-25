@@ -1,8 +1,18 @@
-import { type Error as WireError, ErrorCode as WireErrorCode } from "./generated/cokuyo/v1/error_pb.js";
+import {
+  type Error as WireError,
+  ErrorCode as WireErrorCode,
+  ErrorReason as WireErrorReason,
+} from "./generated/cokuyo/v1/error_pb.js";
 import type { VariableRef } from "./values.js";
 
 /** The code of a refusal, such as `"PERMISSION_DENIED"`. */
 export type ErrorCode = Exclude<keyof typeof WireErrorCode, "UNSPECIFIED">;
+
+/**
+ * What exactly is wrong, such as `"NAME_TAKEN"`, for a program that explains it in the
+ * language of its user. The comment of each one is in `error.proto`.
+ */
+export type ErrorReason = Exclude<keyof typeof WireErrorReason, "UNSPECIFIED">;
 
 /** Why something was not done. Every other error of the SDK is one of these. */
 export class CokuyoError extends Error {
@@ -17,6 +27,13 @@ export class ServerError extends CokuyoError {
   readonly code: ErrorCode;
   /** The explanation of the server, in English, for people. */
   readonly explanation: string;
+  /**
+   * What exactly is wrong. `undefined` when the server gave no reason, or one that this
+   * version does not know: a program shows the {@link explanation} then.
+   */
+  readonly reason: ErrorReason | undefined;
+  /** What explains the reason, such as `most` with `"32"`. */
+  readonly details: Readonly<Record<string, string>>;
   /**
    * What it is about, when it is about one thing: the id of a variable, a path,
    * which begins with `/`, or a field of the request.
@@ -52,6 +69,9 @@ export class ServerError extends CokuyoError {
     super(`${about}${error.message} (${known})${item}`);
     this.code = known;
     this.explanation = error.message;
+    const reason = WireErrorReason[error.reason ?? 0] as keyof typeof WireErrorReason | undefined;
+    this.reason = reason === "UNSPECIFIED" ? undefined : reason;
+    this.details = error.details ?? {};
     this.target = target;
     this.isRetryable = error.retryable ?? false;
     this.retryAfter = error.retryAfterMs;

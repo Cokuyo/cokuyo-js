@@ -1,3 +1,4 @@
+import type { GenService, GenServiceMethods } from "@bufbuild/protobuf/codegenv2";
 import {
   type ActiveAlarm,
   type AlarmAction,
@@ -7,6 +8,7 @@ import {
   type SeenAlarm,
 } from "./alarms.js";
 import { Auth, type Login } from "./auth.js";
+import { type Api, api } from "./calls.js";
 import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors.js";
 import type {
   AlarmPriority,
@@ -19,6 +21,9 @@ import type {
 } from "./events.js";
 import * as events from "./events.js";
 import { Following, FollowingAlarms, FollowingEvery } from "./following.js";
+import { Theme } from "./generated/cokuyo/v1/account_pb.js";
+import { AuthService, type GetCurrentAccountResponse } from "./generated/cokuyo/v1/auth_service_pb.js";
+import { BuiltInRole } from "./generated/cokuyo/v1/role_pb.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
 import * as history from "./history.js";
 import { Alarms } from "./live/alarms.js";
@@ -126,6 +131,29 @@ export interface Account {
   readonly tenantName: string;
   /** Whether the password must be changed before anything else. */
   readonly mustChangePassword: boolean;
+  /** What a person logs in with. `undefined` for a program. */
+  readonly email: string | undefined;
+  readonly roles: readonly AccountRole[];
+  /** How a person wants to see Cokuyo. */
+  readonly preferences: Preferences;
+  /** The fewest characters that a new password needs. */
+  readonly passwordLength: number;
+}
+
+/**
+ * A role of an account: one of Cokuyo, such as `"TENANT_ADMINISTRATOR"`, or the name of one
+ * that an administrator created.
+ */
+export type AccountRole = { readonly builtIn: string } | { readonly name: string };
+
+/**
+ * How a person wants to see Cokuyo, in any browser where they log in. What is left out is
+ * that of the browser.
+ */
+export interface Preferences {
+  /** Such as `"es"` or `"es-MX"`. */
+  readonly language?: string;
+  readonly theme?: "light" | "dark";
 }
 
 /**
@@ -518,6 +546,20 @@ export class Client {
     return events.verify(this.#auth, journal, since);
   }
 
+  /**
+   * The calls of a service of `cokuyo/api`, which has the rest of what a server does: the
+   * tree of variables, users, roles, integrations, plant gateways and settings.
+   *
+   * Each one is sent once. If the connection fails, what was asked may be done or not.
+   * What gives a file is in {@link downloadHistory} and {@link downloadEvents}.
+   */
+  api<Methods extends GenServiceMethods>(service: GenService<Methods>): Api<GenService<Methods>> {
+    return api(async (rpc, request) => {
+      this.#checkOpen();
+      return this.#auth.ask(rpc, request);
+    }, service);
+  }
+
   /** How the live connection is, which programs show. They do not need it to work. */
   get connection(): Connection {
     return this.#live.connection;
@@ -526,8 +568,20 @@ export class Client {
   /** Who is logged in. */
   async account(): Promise<Account> {
     this.#checkOpen();
-    const { account, name, tenantName, mustChangePassword } = await this.#auth.account();
-    return { id: safe(account), name, tenantName, mustChangePassword };
+    return readAccount(await this.#auth.account());
+  }
+
+  /**
+   * Changes how the person who is logged in wants to see Cokuyo. What is left out is
+   * that of the browser from now on.
+   */
+  async changePreferences({ language, theme }: Preferences): Promise<void> {
+    this.#checkOpen();
+    const preferences = {
+      ...(language === undefined ? {} : { language }),
+      theme: theme === undefined ? Theme.UNSPECIFIED : writeTheme(theme),
+    };
+    await this.#auth.ask(AuthService.method.changePreferences, { preferences });
   }
 
   /**
@@ -563,6 +617,43 @@ export class Client {
       throw new ClosedError();
     }
   }
+}
+
+function readAccount(wire: GetCurrentAccountResponse): Account {
+  const { account, name, tenantName, mustChangePassword, email, passwordLength } = wire;
+  const { language, theme } = wire.preferences ?? {};
+  const roles = wire.roles.flatMap(({ role }): AccountRole[] => {
+    switch (role.case) {
+      case "builtIn":
+        return [{ builtIn: BuiltInRole[role.value] ?? String(role.value) }];
+      case "custom":
+        return [{ name: role.value }];
+      default:
+        return [];
+    }
+  });
+  return {
+    id: safe(account),
+    name,
+    tenantName,
+    mustChangePassword,
+    email,
+    roles,
+    preferences: {
+      ...(language === undefined ? {} : { language }),
+      ...(theme === Theme.LIGHT ? { theme: "light" } : {}),
+      ...(theme === Theme.DARK ? { theme: "dark" } : {}),
+    },
+    passwordLength,
+  };
+}
+
+function writeTheme(theme: "light" | "dark"): Theme {
+  const known = { light: Theme.LIGHT, dark: Theme.DARK }[theme];
+  if (known === undefined) {
+    throw new InvalidError(`a theme is "light" or "dark", not ${JSON.stringify(theme)}`);
+  }
+  return known;
 }
 
 /** Following nothing would wait for ever. */

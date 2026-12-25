@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- `plant.api` and `cokuyo/api`: the rest of what a server does, such as finding, editing and
+  importing variables, users, roles, integrations and settings.
+- `account` also gives the email, the roles, the preferences and how long a new password
+  must be. `changePreferences` chooses the language and the theme.
+- `ServerError.reason` and `details` say what exactly is wrong, for a program that explains
+  it in another language.
+
 ## 0.5.0
 
 - `followAlarms`: the alarms of a folder that need attention, kept up to date.
