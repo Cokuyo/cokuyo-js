@@ -148,20 +148,31 @@ const QUALITIES: Partial<Record<WireQuality, Quality>> = {
 
 /** `undefined` when its data is of a type that this version does not know. */
 export function readValue(value: WireValue | undefined): Value | undefined {
-  const data = value?.data?.data;
-  if (!value || !data?.case) {
+  const data = readSomeData(value?.data);
+  if (!value || !data) {
     return undefined;
   }
   const timeUs = Number(value.sourceTimeUs);
-  const reason = WireReason[value.reason] as keyof typeof WireReason | undefined;
   return {
-    ...readData(data),
+    ...data,
     time: new Date(timeUs / 1000),
     timeUs,
-    // One that is not known is never shown as good.
-    quality: QUALITIES[value.quality] ?? "bad",
-    reason: reason === "UNSPECIFIED" ? undefined : reason,
+    ...readQuality(value.quality, value.reason),
   };
+}
+
+export function readQuality(quality: WireQuality, reason: WireReason): Pick<Value, "quality" | "reason"> {
+  const name = WireReason[reason] as keyof typeof WireReason | undefined;
+  return {
+    // One that is not known is never shown as good.
+    quality: QUALITIES[quality] ?? "bad",
+    reason: name === "UNSPECIFIED" ? undefined : name,
+  };
+}
+
+/** `undefined` when it is of a type that this version does not know. */
+export function readSomeData(wire: WireValue["data"]): Pick<Value, "data" | "type"> | undefined {
+  return wire?.data.case ? readData(wire.data) : undefined;
 }
 
 type WireData = NonNullable<WireValue["data"]>["data"];

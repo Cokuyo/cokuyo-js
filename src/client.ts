@@ -1,6 +1,8 @@
 import { Auth, type Login } from "./auth.js";
 import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors.js";
 import { Following, FollowingEvery } from "./following.js";
+import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
+import * as history from "./history.js";
 import { Every } from "./live/every.js";
 import { anotherAnswer, each, Latest } from "./live/latest.js";
 import { type Connection, Live, PATIENCE } from "./live/live.js";
@@ -252,6 +254,56 @@ export class Client {
     const { resume, stop } = await this.#live.follow(every, giveUpAfter);
     every.resume = resume;
     return new FollowingEvery(every, stop);
+  }
+
+  /**
+   * Gives what some variables had in the past, 100 at most: what a chart needs, which
+   * is each value of the variables that have few, and intervals of the others. With
+   * `every`, it gives intervals of that length.
+   *
+   * ```js
+   * const { series } = await plant.history("/north/pump1/speed", { from: "2026-12-01", every: "1d" });
+   * for (const day of series[0].intervals) {
+   *   console.log(day.start, day.average, day.max);
+   * }
+   * ```
+   *
+   * @throws {CokuyoError} When it could not be read. If one of them may not be viewed,
+   * none is given.
+   */
+  async history(named: VariableRef | Iterable<VariableRef>, options: HistoryOptions): Promise<Past> {
+    this.#checkOpen();
+    return history.read(this.#auth, named, options);
+  }
+
+  /**
+   * Gives every value that some variables had, page by page, to go through them with
+   * `for await`. They come by days of UTC, and in each day by variables, so those of
+   * one variable are always in order.
+   */
+  historyValues(
+    named: VariableRef | Iterable<VariableRef>,
+    range: HistoryRange,
+  ): AsyncGenerator<Past, void, undefined> {
+    this.#checkOpen();
+    return history.pages(this.#auth, named, range);
+  }
+
+  /**
+   * Downloads every value that some variables had, or their intervals, as one file of
+   * any size. It leaves an entry in the audit trail.
+   *
+   * When it is cut, reading it fails, so a part is never taken for the whole. To have
+   * all of it in memory, as a page that saves it: `await new Response(file).blob()`.
+   *
+   * @throws {CokuyoError} When it did not begin.
+   */
+  async downloadHistory(
+    named: VariableRef | Iterable<VariableRef>,
+    options: DownloadOptions,
+  ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+    this.#checkOpen();
+    return history.download(this.#auth, named, options);
   }
 
   /** How the live connection is, which programs show. They do not need it to work. */

@@ -1,3 +1,4 @@
+import type { DescMessage, DescMethodUnary, MessageInitShape, MessageShape } from "@bufbuild/protobuf";
 import { InvalidError, isOfTheToken, NotUnderstoodError, ServerError, SessionEndedError } from "./errors.js";
 import {
   AuthService,
@@ -141,11 +142,27 @@ export class Auth {
     }
   }
 
-  async account(): Promise<GetCurrentAccountResponse> {
+  /** Asks something as whoever is logged in. */
+  async ask<I extends DescMessage, O extends DescMessage>(
+    rpc: DescMethodUnary<I, O>,
+    request: MessageInitShape<I>,
+  ): Promise<MessageShape<O>> {
     return this.#asWhoeverIsLoggedIn(async (token) => {
-      const { answer } = await this.http.send(AUTH.getCurrentAccount, {}, token);
+      const { answer } = await this.http.send(rpc, request, token);
       return answer;
     });
+  }
+
+  /** Asks for a file as whoever is logged in. */
+  async download<I extends DescMessage>(
+    rpc: DescMethodUnary<I>,
+    request: MessageInitShape<I>,
+  ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+    return this.#asWhoeverIsLoggedIn((token) => this.http.download(rpc, request, token));
+  }
+
+  async account(): Promise<GetCurrentAccountResponse> {
+    return this.ask(AUTH.getCurrentAccount, {});
   }
 
   async changePassword(oldPassword: string, password: string): Promise<void> {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- What variables had in the past: `history` for a chart or by intervals, `historyValues`
+  value by value, and `downloadHistory` as a CSV or Parquet file.
+
 ## 0.2.0
 
 The same as 0.1.0. It is the first version that GitHub publishes, so npm shows from which

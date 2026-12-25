@@ -1,5 +1,6 @@
 import {
   create,
+  type DescField,
   type DescMessage,
   type DescMethodUnary,
   fromBinary,
@@ -8,6 +9,7 @@ import {
   type MessageShape,
   toBinary,
 } from "@bufbuild/protobuf";
+import { reflect } from "@bufbuild/protobuf/reflect";
 import {
   explain,
   InvalidError,
@@ -39,14 +41,66 @@ export class Http {
   }
 
   /**
-   * Sends a request, of which all goes in the body. Without a token, a browser
-   * sends its session cookie by itself.
+   * Sends a request, which goes in the query or, when it changes something, in the
+   * body. Without a token, a browser sends its session cookie by itself.
    */
   async send<I extends DescMessage, O extends DescMessage>(
     rpc: DescMethodUnary<I, O>,
     request: MessageInitShape<I>,
     token?: string,
   ): Promise<Answered<MessageShape<O>>> {
+    const response = await this.#start(rpc, request, token, AbortSignal.timeout(PATIENCE));
+    const body = await this.#connected(async () => new Uint8Array(await response.arrayBuffer()));
+    if (!isMessage(response)) {
+      throw notMessage(response);
+    }
+    const date = Date.parse(response.headers.get("date") ?? "");
+    return {
+      answer: read(rpc.output, body),
+      serverTime: Number.isNaN(date) ? Date.now() : date,
+    };
+  }
+
+  /** Asks for a file, which fails while it is read when it is cut. */
+  async download<I extends DescMessage>(
+    rpc: DescMethodUnary<I>,
+    request: MessageInitShape<I>,
+    token?: string,
+  ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+    const stop = new AbortController();
+    // It may take long, but not say nothing for long.
+    const patiently = async <T>(action: Promise<T>): Promise<T> => {
+      const silence = () => stop.abort(new DOMException("it says nothing", "TimeoutError"));
+      const timer = setTimeout(silence, PATIENCE);
+      return action.finally(() => clearTimeout(timer));
+    };
+    const response = await patiently(this.#start(rpc, request, token, stop.signal));
+    const isPage = response.headers.get("content-type")?.startsWith("text/html");
+    if (isPage || isMessage(response) || !response.body) {
+      stop.abort();
+      throw new NotUnderstoodError(`HTTP ${response.status}, without a file`);
+    }
+    const reader = response.body.getReader();
+    return new ReadableStream({
+      pull: async (file) => {
+        const { done, value } = await this.#connected(() => patiently(reader.read()));
+        if (done) {
+          file.close();
+        } else {
+          file.enqueue(value);
+        }
+      },
+      cancel: (why) => reader.cancel(why),
+    });
+  }
+
+  /** Sends a request, and waits until its answer starts. It is not a refusal. */
+  async #start<I extends DescMessage>(
+    rpc: DescMethodUnary<I>,
+    request: MessageInitShape<I>,
+    token: string | undefined,
+    signal: AbortSignal,
+  ): Promise<Response> {
     const { case: method, value: path } = getOption(rpc, http).pattern;
     if (typeof path !== "string" || method === undefined) {
       throw new InvalidError(`${rpc.name} has no address`);
@@ -60,37 +114,71 @@ export class Http {
       headers,
       // A token goes only to the server it is of.
       redirect: "manual",
-      signal: AbortSignal.timeout(PATIENCE),
+      signal,
     };
-    if (method !== "get") {
+    const url = new URL(path, this.server);
+    const message = create(rpc.input, request);
+    if (method === "get") {
+      putInQuery(url.searchParams, rpc.input, message);
+    } else {
       headers["content-type"] = PROTOBUF;
-      init.body = toBinary(rpc.input, create(rpc.input, request)) as Uint8Array<ArrayBuffer>;
+      init.body = toBinary(rpc.input, message) as Uint8Array<ArrayBuffer>;
     }
+    const response = await this.#connected(() => fetch(url, init));
+    if (response.ok) {
+      return response;
+    }
+    const body = await this.#connected(() => response.arrayBuffer());
+    throw isMessage(response)
+      ? new ServerError(read(ErrorSchema, new Uint8Array(body)))
+      : notMessage(response);
+  }
 
-    let response: Response;
-    let body: Uint8Array;
+  /** Does something with the network, with the error that it has when it fails. */
+  async #connected<T>(action: () => Promise<T>): Promise<T> {
     try {
-      response = await fetch(new URL(path, this.server), init);
-      body = new Uint8Array(await response.arrayBuffer());
+      return await action();
     } catch (error) {
       if (error instanceof DOMException && error.name === "TimeoutError") {
         throw new NoAnswerError();
       }
       throw notConnected(this.server, explain(error), error);
     }
+  }
+}
 
-    const isMessage = response.headers.get("content-type")?.startsWith(PROTOBUF);
-    if (!isMessage) {
-      throw new NotUnderstoodError(`HTTP ${response.status}, without a message of Cokuyo`);
+function isMessage(response: Response): boolean {
+  return response.headers.get("content-type")?.startsWith(PROTOBUF) ?? false;
+}
+
+function notMessage(response: Response): NotUnderstoodError {
+  return new NotUnderstoodError(`HTTP ${response.status}, without a message of Cokuyo`);
+}
+
+/** Puts a request in the query, each field with its name. */
+function putInQuery<I extends DescMessage>(
+  query: URLSearchParams,
+  schema: I,
+  message: MessageShape<I>,
+): void {
+  const reflected = reflect(schema, message);
+  const put = (field: DescField, value: unknown) => {
+    const name = field.enum?.value[Number(value)]?.name;
+    query.append(field.name, name ?? String(value));
+  };
+  for (const field of reflected.fields) {
+    if (!reflected.isSet(field)) {
+      continue;
     }
-    if (!response.ok) {
-      throw new ServerError(read(ErrorSchema, body));
+    if (field.fieldKind === "list" && field.listKind !== "message") {
+      for (const one of reflected.get(field)) {
+        put(field, one);
+      }
+    } else if (field.fieldKind === "scalar" || field.fieldKind === "enum") {
+      put(field, reflected.get(field));
+    } else {
+      throw new InvalidError(`${field.name} cannot go in a query`);
     }
-    const date = Date.parse(response.headers.get("date") ?? "");
-    return {
-      answer: read(rpc.output, body),
-      serverTime: Number.isNaN(date) ? Date.now() : date,
-    };
   }
 }
 
