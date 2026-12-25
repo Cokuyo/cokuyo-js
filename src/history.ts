@@ -163,7 +163,7 @@ function asked(named: VariableRef | Iterable<VariableRef>, { from, to, timeZone 
   };
 }
 
-function text(name: string, moment: Moment): string {
+export function text(name: string, moment: Moment): string {
   if (typeof moment === "string") {
     return moment;
   }
@@ -209,15 +209,20 @@ export async function download(
   named: VariableRef | Iterable<VariableRef>,
   options: DownloadOptions,
 ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
-  const { every, format = "csv" } = options;
-  if (format !== "csv" && format !== "parquet") {
-    throw new InvalidError(`a file is "csv" or "parquet", not ${JSON.stringify(format)}`);
-  }
+  const { every } = options;
   return auth.download(HISTORY.exportHistory, {
     ...asked(named, options),
     interval: every ?? "",
-    format: format === "csv" ? HistoryFormat.CSV : HistoryFormat.PARQUET,
+    format: fileFormat(options.format),
   });
+}
+
+/** The kind of file that a program asks for. */
+export function fileFormat(format: "csv" | "parquet" = "csv"): HistoryFormat {
+  if (format !== "csv" && format !== "parquet") {
+    throw new InvalidError(`a file is "csv" or "parquet", not ${JSON.stringify(format)}`);
+  }
+  return format === "csv" ? HistoryFormat.CSV : HistoryFormat.PARQUET;
 }
 
 /** With its microseconds, which a `Date` does not have. */
@@ -227,7 +232,7 @@ function inUtc(micros: bigint): string {
   return whole.replace("Z", `${String(part).padStart(3, "0")}Z`);
 }
 
-const date = (micros: bigint) => new Date(Number(micros) / 1000);
+export const date = (micros: bigint) => new Date(Number(micros) / 1000);
 
 function past(answer: Response): Past {
   return {

@@ -9,6 +9,8 @@
  *   or copy need.
  * - {@link Client.read} and {@link Client.write} do it once.
  * - {@link Client.history} gives what they had in the past, for a chart or a report.
+ * - {@link Client.events} searches what happened: alarms, what the server did, and who
+ *   changed what.
  *
  * @module
  */
@@ -38,6 +40,20 @@ export {
   VariablesError,
   WriteUnknownError,
 } from "./errors.js";
+export type {
+  AlarmPriority,
+  ChainProblem,
+  DownloadEventsOptions,
+  EventAuthor,
+  EventCategory,
+  EventFilter,
+  EventJournal,
+  EventObject,
+  EventPagesOptions,
+  EventsOptions,
+  PlantEvent,
+  Verified,
+} from "./events.js";
 export type { Following, FollowingEvery } from "./following.js";
 export type {
   DownloadOptions,

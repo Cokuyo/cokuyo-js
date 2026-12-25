@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- What happened in the plant, with the audit trail: `events`, `eventPages`, and
+  `downloadEvents` as a CSV or Parquet file.
+- `verifyEvents` checks that nobody changed a journal of events.
+
 ## 0.3.0
 
 - What variables had in the past: `history` for a chart or by intervals, `historyValues`

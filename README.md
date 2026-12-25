@@ -80,6 +80,25 @@ Without `every`, `history` gives what a chart needs: each value of the variables
 few, and intervals of the others. `historyValues` gives each one, in pages. When a download
 is cut, reading it fails, so a part of the file is never taken for the whole.
 
+## What happened
+
+```js
+const writes = await plant.events({ kinds: ["write"], path: "/north", from: "2026-12-01" });
+for (const { time, author, path, before, after } of writes) {
+  console.log(time, author.name, path, before, "->", after);
+}
+
+const { problem, last } = await plant.verifyEvents("audit");
+```
+
+The newest come first, 100 unless `limit` says another number. `eventPages` gives all of
+them and `downloadEvents` a file. The account gets only what it may read: writes, changes
+of the configuration and logins need the permission `Audit`.
+
+`verifyEvents` checks that nobody changed or took out an entry. Keep `last` somewhere
+outside the server and give it back the next time: then not even whoever can write on its
+disk can make up another trail.
+
 ## Whom to trust
 
 A browser trusts what its system trusts. Node.js brings a list of its own, and a server at
