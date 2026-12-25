@@ -75,16 +75,32 @@ export class VariablesError extends CokuyoError {
   }
 }
 
+/** The server refused what was asked of some alarms. That of the others is done. */
+export class AlarmsError extends CokuyoError {
+  override readonly name = "AlarmsError";
+
+  /** The id of each of those alarms, and why. */
+  readonly refused: readonly (readonly [id: number, error: ServerError])[];
+
+  /** @internal */
+  constructor(refused: readonly (readonly [number, ServerError])[]) {
+    const which = refused.length === 1 ? "an alarm is" : `${refused.length} alarms are`;
+    const [id, error] = refused[0] ?? [];
+    super(`${which} refused: ${id}: ${error?.message}`);
+    this.refused = refused;
+  }
+}
+
 /**
- * The write was sent, and no answer came in time: it may be done or not. Look at
- * the variable, or at the machine, before writing again.
+ * The write, or what was asked of some alarms, was sent, and no answer came in time: it
+ * may be done or not. Look at the variable, or at the machine, before writing again.
  */
 export class WriteUnknownError extends CokuyoError {
   override readonly name = "WriteUnknownError";
 
   /** @internal */
   constructor(options?: ErrorOptions) {
-    super("nobody knows whether the write was done: no answer came in time", options);
+    super("nobody knows whether it was done: no answer came in time", options);
   }
 }
 

@@ -9,6 +9,7 @@ import {
   EventOrder,
   type ReadEventsRequestSchema,
   type ReadEventsResponseSchema,
+  type EventAuthor as WireAuthor,
   EventCategory as WireCategory,
   type Event as WireEvent,
   EventJournal as WireJournal,
@@ -228,8 +229,7 @@ function asked(filter: EventFilter) {
     categories: [...categories].map((one): WireCategory => named(WireCategory, "category", one)),
     kinds: [...kinds],
     path: path ?? "",
-    minPriority:
-      minPriority === undefined ? 0 : (named(WirePriority, "priority", minPriority) as WirePriority),
+    minPriority: minPriority === undefined ? WirePriority.UNSPECIFIED : priorityNamed(minPriority),
     ...(account === undefined ? {} : { account: BigInt(account) }),
     ...(integration === undefined ? {} : { integration: BigInt(integration) }),
   };
@@ -319,6 +319,26 @@ function json(text: string): unknown {
   }
 }
 
+export function priorityName(priority: WirePriority): AlarmPriority | undefined {
+  return name(WirePriority, priority);
+}
+
+export function priorityNamed(priority: AlarmPriority): WirePriority {
+  return named(WirePriority, "priority", priority);
+}
+
+export function eventAuthor(author: WireAuthor | undefined): EventAuthor {
+  return {
+    kind: name(EventAuthorKind, author?.kind ?? 0),
+    id: id(author?.id),
+    name: author?.name || undefined,
+    place: name(WirePlace, author?.place ?? 0),
+    address: author?.address || undefined,
+    placeId: id(author?.placeId),
+    placeName: author?.placeName || undefined,
+  };
+}
+
 function event(wire: WireEvent): PlantEvent {
   const { author, object } = wire;
   return {
@@ -326,20 +346,12 @@ function event(wire: WireEvent): PlantEvent {
     kind: wire.kind,
     time: date(wire.timeUs),
     happened: wire.happenedUs === undefined ? undefined : date(wire.happenedUs),
-    author: {
-      kind: name(EventAuthorKind, author?.kind ?? 0),
-      id: id(author?.id),
-      name: author?.name || undefined,
-      place: name(WirePlace, author?.place ?? 0),
-      address: author?.address || undefined,
-      placeId: id(author?.placeId),
-      placeName: author?.placeName || undefined,
-    },
+    author: eventAuthor(author),
     path: wire.path || undefined,
     variable: id(wire.variable),
     folder: id(wire.folder),
     alarm: id(wire.alarm),
-    priority: name(WirePriority, wire.priority),
+    priority: priorityName(wire.priority),
     message: wire.message || undefined,
     object: object && { kind: object.kind, id: id(object.id), name: object.name },
     before: json(wire.before),

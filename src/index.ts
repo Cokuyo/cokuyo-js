@@ -11,22 +11,38 @@
  * - {@link Client.history} gives what they had in the past, for a chart or a report.
  * - {@link Client.events} searches what happened: alarms, what the server did, and who
  *   changed what.
+ * - {@link Client.followAlarms} gives the alarms that need attention, and
+ *   {@link Client.acknowledge} says that somebody takes care of them.
  *
  * @module
  */
 
+export type {
+  ActiveAlarm,
+  AlarmAcknowledgement,
+  AlarmActivation,
+  AlarmNews,
+  AlarmOutOfService,
+  AlarmShelving,
+  SeenAlarm,
+} from "./alarms.js";
 export type { Login } from "./auth.js";
 export {
   type Account,
+  type AcknowledgeOptions,
   type Client,
   type ConnectOptions,
   connect,
+  type FollowAlarmsOptions,
   type FollowEveryOptions,
   type FollowOptions,
+  type OutOfServiceOptions,
   type Patience,
+  type ShelveOptions,
   type WriteOptions,
 } from "./client.js";
 export {
+  AlarmsError,
   ClosedError,
   CokuyoError,
   type ErrorCode,
@@ -54,7 +70,7 @@ export type {
   PlantEvent,
   Verified,
 } from "./events.js";
-export type { Following, FollowingEvery } from "./following.js";
+export type { Following, FollowingAlarms, FollowingEvery } from "./following.js";
 export type {
   DownloadOptions,
   HistoryGap,

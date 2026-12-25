@@ -569,6 +569,7 @@ export class Live {
         this.#answered(line, message.value);
         break;
       case "update":
+      case "alarmUpdate":
       case "gap": {
         // It may be of a subscription that has just been closed.
         const followed = line.subscriptions.get(message.value.subscription);

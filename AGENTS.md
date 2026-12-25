@@ -14,12 +14,13 @@ src/auth.ts          logging in and sessions, with a token or with the cookie of
 src/rest.ts          the request channel; its paths come from the definitions
 src/values.ts        values and news, and how they are on the wire
 src/history.ts       the past values, and their download
+src/alarms.ts        the alarms that need attention, and what is done with them
 src/errors.ts        the errors
 src/following.ts     what a program iterates
 src/live/            the live channel
   live.ts            keeps the connection and connects again
   socket.ts          one connection, from Hello to Goodbye
-  latest.ts every.ts what each kind of subscription does with its news
+  latest.ts every.ts alarms.ts   what each kind of subscription does with its news
 src/websocket/       the WebSocket of a browser, and that of Node.js
 test/plant.ts        a simulated server, which a test can cut
 test/browser/        tests in a real browser
