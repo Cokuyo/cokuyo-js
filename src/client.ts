@@ -1,5 +1,14 @@
 import { Auth, type Login } from "./auth.js";
 import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors.js";
+import type {
+  DownloadEventsOptions,
+  EventJournal,
+  EventPagesOptions,
+  EventsOptions,
+  PlantEvent,
+  Verified,
+} from "./events.js";
+import * as events from "./events.js";
 import { Following, FollowingEvery } from "./following.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
 import * as history from "./history.js";
@@ -304,6 +313,61 @@ export class Client {
   ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
     this.#checkOpen();
     return history.download(this.#auth, named, options);
+  }
+
+  /**
+   * Searches what happened in the plant: alarms, the state of the server and its
+   * integrations, and the audit trail, which says who did what. The newest come first.
+   *
+   * ```js
+   * for (const event of await plant.events({ kinds: ["write"], path: "/north" })) {
+   *   console.log(event.time, event.author.name, event.path, event.after);
+   * }
+   * ```
+   *
+   * @throws {CokuyoError} When they could not be read.
+   */
+  async events(options: EventsOptions = {}): Promise<PlantEvent[]> {
+    this.#checkOpen();
+    return events.read(this.#auth, options);
+  }
+
+  /**
+   * Gives every event that matches, page by page, to go through them with `for await`. A
+   * page may have none and not be the last.
+   */
+  eventPages(options: EventPagesOptions = {}): AsyncGenerator<readonly PlantEvent[], void, undefined> {
+    this.#checkOpen();
+    return events.pages(this.#auth, options);
+  }
+
+  /**
+   * Downloads every event that matches as one file of any size, the oldest first. It
+   * leaves an entry in the audit trail. When it is cut, reading it fails, as with
+   * {@link downloadHistory}.
+   *
+   * @throws {CokuyoError} When it did not begin.
+   */
+  async downloadEvents(
+    options: DownloadEventsOptions = {},
+  ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+    this.#checkOpen();
+    return events.download(this.#auth, options);
+  }
+
+  /**
+   * Checks that nobody changed or took out an entry of a journal of events, such as the
+   * audit trail.
+   *
+   * Each entry has the hash of the one before, so a change breaks the chain. Whoever can
+   * write on the disk of the server could make the whole chain again: that is found only
+   * with a `last` that was kept somewhere else, given here as `since`.
+   *
+   * @throws {CokuyoError} When it could not be checked.
+   */
+  async verifyEvents(journal: EventJournal = "audit", since = ""): Promise<Verified> {
+    this.#checkOpen();
+    return events.verify(this.#auth, journal, since);
   }
 
   /** How the live connection is, which programs show. They do not need it to work. */
