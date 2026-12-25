@@ -1,3 +1,5 @@
+import type { ActiveAlarm, AlarmNews } from "./alarms.js";
+import type { Alarms } from "./live/alarms.js";
 import type { Every } from "./live/every.js";
 import type { Feed } from "./live/feed.js";
 import type { EveryNews, News } from "./values.js";
@@ -10,7 +12,9 @@ import type { EveryNews, News } from "./values.js";
  * session ended, the server refused it, or every variable is lost. Leaving the
  * loop closes it.
  */
-export class Following<T extends News | EveryNews = News> implements AsyncIterableIterator<T, undefined> {
+export class Following<T extends News | EveryNews | AlarmNews = News>
+  implements AsyncIterableIterator<T, undefined>
+{
   readonly #feed: Feed<T>;
   readonly #stop: () => void;
 
@@ -64,5 +68,29 @@ export class FollowingEvery extends Following<EveryNews> {
    */
   get lastSeq(): number {
     return this.#every.lastSeq;
+  }
+}
+
+/** The alarms of a folder that are not normal. It comes from `Client.followAlarms`. */
+export class FollowingAlarms extends Following<AlarmNews> {
+  readonly #alarms: Alarms;
+
+  /** @internal */
+  constructor(alarms: Alarms, stop: () => void) {
+    super(alarms.feed, stop);
+    this.#alarms = alarms;
+  }
+
+  /**
+   * The whole list, as the last news left it: first the alarms that nobody has
+   * acknowledged, then the most urgent ones, and then the newest.
+   */
+  get list(): ActiveAlarm[] {
+    return this.#alarms.list;
+  }
+
+  /** Whether the list was up to date at the last news. */
+  get isCurrent(): boolean {
+    return this.#alarms.isCurrent;
   }
 }

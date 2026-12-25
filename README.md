@@ -39,6 +39,7 @@ every 30 seconds.
 - **What is followed** goes on. Meanwhile each value is marked as not current. `follow`
   then gives what each variable has now, and `followEvery` gives the changes that were
   missed, in order and only once.
+- **The alarms** go on too, and only what is different after the cut is told.
 - **A write without an answer** is sent again for 10 seconds, or for as long as the
   program says, up to 10 minutes. The server knows it by its number, so it is never done
   twice. After that it is a `WriteUnknownError`: it may be done or not.
@@ -64,6 +65,31 @@ const same = await connect(location.origin, "session");
 
 The session is in a cookie that no code of the page can read. It lasts until
 `plant.logOut()`, or until the server ends it.
+
+## The alarms
+
+```js
+const alarms = await plant.followAlarms("/north", { minPriority: "high" });
+for await (const { changed, isCurrent } of alarms) {
+  console.log(alarms.list.length, "need attention", isCurrent ? "" : "(no connection)");
+  for (const { priority, message } of changed) {
+    console.log(priority, message);
+  }
+}
+```
+
+The first news have the whole list, and the next ones what changes. `list` has all of them,
+the most urgent first. Those that are shelved or out of service come only with
+`withHidden: true`.
+
+```js
+await plant.acknowledge(alarm, { comment: "On my way" });
+await plant.shelve(alarm, { duration: 3_600_000, reason: "Cleaning the sensor" });
+```
+
+An acknowledgement is of what the person saw: if the alarm became active again after that,
+it is refused with `"CONFLICT"`. An `AlarmsError` says which alarms were refused and why;
+the others are done. `unshelve`, `takeOutOfService` and `putBackInService` do the rest.
 
 ## The history
 
@@ -125,6 +151,7 @@ They read the address and the token from `COKUYO_ADDRESS` and `COKUYO_TOKEN`.
 node examples/watch.js /north/line1/temperature
 node examples/write.js /north/pump1/speed 1200
 node examples/count.js /north/line1/boxes
+node examples/alarms.js /north
 ```
 
 ## License

@@ -1,6 +1,15 @@
+import {
+  type ActiveAlarm,
+  type AlarmAction,
+  acknowledgement,
+  alarmIds,
+  checkResults,
+  type SeenAlarm,
+} from "./alarms.js";
 import { Auth, type Login } from "./auth.js";
 import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors.js";
 import type {
+  AlarmPriority,
   DownloadEventsOptions,
   EventJournal,
   EventPagesOptions,
@@ -9,9 +18,10 @@ import type {
   Verified,
 } from "./events.js";
 import * as events from "./events.js";
-import { Following, FollowingEvery } from "./following.js";
+import { Following, FollowingAlarms, FollowingEvery } from "./following.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
 import * as history from "./history.js";
+import { Alarms } from "./live/alarms.js";
 import { Every } from "./live/every.js";
 import { anotherAnswer, each, Latest } from "./live/latest.js";
 import { type Connection, Live, PATIENCE } from "./live/live.js";
@@ -80,6 +90,32 @@ export interface FollowEveryOptions extends Patience {
    * what {@link FollowingEvery.lastSeq} gave before the program was stopped.
    */
   readonly after?: number;
+}
+
+/** What {@link Client.followAlarms} may be told. */
+export interface FollowAlarmsOptions extends Patience {
+  /** Only alarms with this priority or a higher one. */
+  readonly minPriority?: AlarmPriority;
+  /** Also those that are shelved or out of service. */
+  readonly withHidden?: boolean;
+}
+
+/** What {@link Client.acknowledge} may be told. */
+export interface AcknowledgeOptions extends Patience {
+  /** What to add, for the others to read. */
+  readonly comment?: string;
+}
+
+/** What {@link Client.shelve} is told. */
+export interface ShelveOptions extends Patience {
+  /** How many milliseconds they are hidden. */
+  readonly duration: number;
+  readonly reason: string;
+}
+
+/** What {@link Client.takeOutOfService} is told. */
+export interface OutOfServiceOptions extends Patience {
+  readonly reason: string;
 }
 
 /** Who is logged in. */
@@ -263,6 +299,118 @@ export class Client {
     const { resume, stop } = await this.#live.follow(every, giveUpAfter);
     every.resume = resume;
     return new FollowingEvery(every, stop);
+  }
+
+  /**
+   * Follows the alarms of a folder and of everything in it that are not normal: those of
+   * the whole plant unless a folder is given, by its path or by its id.
+   *
+   * ```js
+   * const alarms = await plant.followAlarms("/north");
+   * for await (const { changed, isCurrent } of alarms) {
+   *   show(alarms.list, isCurrent);
+   * }
+   * ```
+   *
+   * @throws {CokuyoError} When it could not begin.
+   */
+  async followAlarms(
+    folder: string | number = "/",
+    { minPriority, withHidden = false, giveUpAfter = PATIENCE }: FollowAlarmsOptions = {},
+  ): Promise<FollowingAlarms> {
+    checkWait("giveUpAfter", giveUpAfter);
+    const named =
+      typeof checkVariable(folder) === "number"
+        ? ({ case: "id", value: BigInt(folder) } as const)
+        : ({ case: "path", value: String(folder) } as const);
+    const alarms = new Alarms({
+      folder: { folder: named },
+      includeHidden: withHidden,
+      ...(minPriority === undefined ? {} : { minPriority: events.priorityNamed(minPriority) }),
+    });
+    const { stop } = await this.#live.follow(alarms, giveUpAfter);
+    return new FollowingAlarms(alarms, stop);
+  }
+
+  /**
+   * Says that somebody has seen some alarms, 10,000 at most, and takes care of them. It
+   * needs the permission `Acknowledge`.
+   *
+   * It is of the activation that they saw. If an alarm became active again after that, it
+   * is refused with `"CONFLICT"`. One that somebody else acknowledged is not an error.
+   *
+   * As the other things that are done with alarms, it is asked again for a while when the
+   * connection is lost before the answer: doing it twice changes nothing.
+   *
+   * @throws {AlarmsError} When some were refused. It says which. The rest is done.
+   * @throws {CokuyoError} When it was not done.
+   */
+  async acknowledge(
+    alarms: ActiveAlarm | SeenAlarm | Iterable<ActiveAlarm | SeenAlarm>,
+    { comment, giveUpAfter }: AcknowledgeOptions = {},
+  ): Promise<void> {
+    await this.#act(acknowledgement(alarms, comment), giveUpAfter);
+  }
+
+  /**
+   * Hides some alarms for a while, and says why. They are still watched, but notify
+   * nobody. It needs the permission `Shelve`. The rest is as in {@link acknowledge}.
+   */
+  async shelve(
+    alarms: number | ActiveAlarm | Iterable<number | ActiveAlarm>,
+    { duration, reason, giveUpAfter }: ShelveOptions,
+  ): Promise<void> {
+    checkWait("duration", duration);
+    const ids = alarmIds(alarms);
+    const durationMs = BigInt(Math.min(Math.round(duration), Number.MAX_SAFE_INTEGER));
+    const value = { alarms: ids.map(BigInt), durationMs, reason };
+    await this.#act({ ids, action: { case: "shelve", value } }, giveUpAfter);
+  }
+
+  /** Shows some alarms that were shelved before their time, as {@link shelve}. */
+  async unshelve(
+    alarms: number | ActiveAlarm | Iterable<number | ActiveAlarm>,
+    { giveUpAfter }: Patience = {},
+  ): Promise<void> {
+    const ids = alarmIds(alarms);
+    const value = { alarms: ids.map(BigInt) };
+    await this.#act({ ids, action: { case: "unshelve", value } }, giveUpAfter);
+  }
+
+  /**
+   * Turns some alarms off until somebody puts them back in service, such as while a
+   * machine is repaired. It needs the permission `EditAlarms`. The rest is as in
+   * {@link acknowledge}.
+   */
+  async takeOutOfService(
+    alarms: number | ActiveAlarm | Iterable<number | ActiveAlarm>,
+    { reason, giveUpAfter }: OutOfServiceOptions,
+  ): Promise<void> {
+    const ids = alarmIds(alarms);
+    const value = { alarms: ids.map(BigInt), reason };
+    await this.#act({ ids, action: { case: "takeOutOfService", value } }, giveUpAfter);
+  }
+
+  /** Turns some alarms on again, as {@link takeOutOfService}. */
+  async putBackInService(
+    alarms: number | ActiveAlarm | Iterable<number | ActiveAlarm>,
+    { giveUpAfter }: Patience = {},
+  ): Promise<void> {
+    const ids = alarmIds(alarms);
+    const value = { alarms: ids.map(BigInt) };
+    await this.#act({ ids, action: { case: "putBackInService", value } }, giveUpAfter);
+  }
+
+  async #act({ action, ids }: AlarmAction, giveUpAfter = PATIENCE): Promise<void> {
+    checkWait("giveUpAfter", giveUpAfter);
+    if (ids.length === 0) {
+      return;
+    }
+    const answer = await this.#live.ask({ case: "actOnAlarms", value: { action } }, true, giveUpAfter);
+    if (answer.case !== "actOnAlarms") {
+      throw anotherAnswer();
+    }
+    checkResults(ids, answer.value);
   }
 
   /**

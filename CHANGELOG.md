@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- `followAlarms`: the alarms of a folder that need attention, kept up to date.
+- `acknowledge`, `shelve`, `unshelve`, `takeOutOfService` and `putBackInService`.
+
 ## 0.4.0
 
 - What happened in the plant, with the audit trail: `events`, `eventPages`, and
