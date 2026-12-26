@@ -170,6 +170,21 @@ export function readQuality(quality: WireQuality, reason: WireReason): Pick<Valu
   };
 }
 
+export function writeQuality(
+  quality: Quality,
+  reason?: Reason,
+): { quality: WireQuality; reason: WireReason } {
+  const known = { good: WireQuality.GOOD, uncertain: WireQuality.UNCERTAIN, bad: WireQuality.BAD }[quality];
+  const why = reason === undefined ? WireReason.UNSPECIFIED : WireReason[reason];
+  if (known === undefined) {
+    throw new InvalidError(`a quality is "good", "uncertain" or "bad", not ${JSON.stringify(quality)}`);
+  }
+  if (why === undefined) {
+    throw new InvalidError(`${JSON.stringify(reason)} is not a reason for a quality`);
+  }
+  return { quality: known, reason: why };
+}
+
 /** `undefined` when it is of a type that this version does not know. */
 export function readSomeData(wire: WireValue["data"]): Pick<Value, "data" | "type"> | undefined {
   return wire?.data.case ? readData(wire.data) : undefined;

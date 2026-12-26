@@ -254,7 +254,9 @@ export function notConnected(server: URL, why: string, cause?: unknown): NotConn
   const page = globalThis.location?.origin;
   const isOther = page !== undefined && page !== server.origin;
   const hint = isOther
-    ? `; in a browser, only the pages of ${server.origin} can, and this one is of ${page}`
+    ? `; a browser does not say more. This page is of ${page}: look at whether ${server.origin} opens in ` +
+      "this browser without a warning, whether `http.allowed_sites` in the settings file of the server " +
+      `has "${page}", and whether the browser asked to reach devices of the local network and was told no`
     : "";
   return new NotConnectedError(`${why}${hint}`, { cause });
 }

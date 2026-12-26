@@ -8,6 +8,7 @@ import {
   isOfTheToken,
   NotConnectedError,
   NotUnderstoodError,
+  ReplacedError,
   ServerError,
   SessionEndedError,
 } from "../errors.js";
@@ -73,6 +74,8 @@ export class Socket {
   readonly #token: Token;
   readonly #listener: Listener;
   readonly #socket: WebSocket;
+  /** The number of the last thing that a driver published and is stored. */
+  lastPublish = 0n;
   /** The largest message that the server takes, in bytes. */
   #maxMessage = Number.POSITIVE_INFINITY;
   /** How long the server may say nothing, in milliseconds. */
@@ -190,6 +193,7 @@ export class Socket {
       case "welcome": {
         const { pingIntervalMs, maxMessageBytes } = message.value.limits ?? {};
         this.#silence = (pingIntervalMs || PING_INTERVAL) * MISSED_PINGS;
+        this.lastPublish = message.value.lastPublish ?? 0n;
         this.#maxMessage = maxMessageBytes || Number.POSITIVE_INFINITY;
         this.#stopListening();
         this.#checkSilence();
@@ -236,6 +240,8 @@ function closed(reason: GoodbyeReason, detail?: WireError): Failure {
       return { error: because("the session or its token was revoked"), next: "with another token" };
     case GoodbyeReason.PERMISSIONS_CHANGED:
       return { error: because("the permissions of the account changed"), next: "at once" };
+    case GoodbyeReason.REPLACED:
+      return { error: new ReplacedError(), next: "stop" };
     case GoodbyeReason.SHUTTING_DOWN:
       return { error: because("the server is stopping"), next: "at once" };
     case GoodbyeReason.TOO_SLOW:

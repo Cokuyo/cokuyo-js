@@ -1,4 +1,5 @@
 import type { ActiveAlarm, AlarmNews } from "./alarms.js";
+import type { CommandNews } from "./commands.js";
 import type { Alarms } from "./live/alarms.js";
 import type { Every } from "./live/every.js";
 import type { Feed } from "./live/feed.js";
@@ -12,7 +13,7 @@ import type { EveryNews, News } from "./values.js";
  * session ended, the server refused it, or every variable is lost. Leaving the
  * loop closes it.
  */
-export class Following<T extends News | EveryNews | AlarmNews = News>
+export class Following<T extends News | EveryNews | AlarmNews | CommandNews = News>
   implements AsyncIterableIterator<T, undefined>
 {
   readonly #feed: Feed<T>;

@@ -9,6 +9,7 @@ import {
 } from "./alarms.js";
 import { Auth, type Login } from "./auth.js";
 import { type Api, api } from "./calls.js";
+import { checkWait, microseconds, some } from "./checks.js";
 import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors.js";
 import type {
   AlarmPriority,
@@ -229,15 +230,16 @@ export interface Preferences {
 /**
  * Logs in at a server.
  *
- * In a browser, only the pages of the server itself can do it, so its address is
- * `location.origin`.
+ * In a page of the server itself, its address is `location.origin`. The page of another site
+ * can do it only if whoever maintains the server allows that site, in `http.allowed_sites` of
+ * its settings file, and always with a token.
  *
  * @param address Such as `"https://planta-norte"` or `"planta-norte:8443"`.
  * @throws {CokuyoError} When the server cannot be reached or refuses the login.
  */
 export async function connect(address: string, login: Login, options: ConnectOptions = {}): Promise<Client> {
   const auth = await Auth.logIn(new Http(serverUrl(address)), login);
-  return new Client(auth, options);
+  return new Client(auth, new Live(auth, options.onConnection));
 }
 
 /**
@@ -268,9 +270,9 @@ export class Client {
   readonly #live: Live;
 
   /** @internal */
-  constructor(auth: Auth, options: ConnectOptions) {
+  constructor(auth: Auth, live: Live) {
     this.#auth = auth;
-    this.#live = new Live(auth, options.onConnection);
+    this.#live = live;
   }
 
   /**
@@ -342,10 +344,7 @@ export class Client {
         "a write can be insisted on for 10 minutes at most, which is how long the server remembers it",
       );
     }
-    if (time && Number.isNaN(time.getTime())) {
-      throw new InvalidError("the time of the value is not valid");
-    }
-    const sourceTimeUs = time && { sourceTimeUs: BigInt(time.getTime()) * 1000n };
+    const sourceTimeUs = time && { sourceTimeUs: microseconds(time) };
     const writeId = crypto.getRandomValues(new BigUint64Array(1))[0] as bigint;
     const all = Array.from(values, ([name, data]) => {
       const variable =
@@ -810,19 +809,4 @@ function writeTheme(theme: "light" | "dark"): Theme {
     throw new InvalidError(`a theme is "light" or "dark", not ${JSON.stringify(theme)}`);
   }
   return known;
-}
-
-/** Following nothing would wait for ever. */
-function some(named: VariableRef | Iterable<VariableRef>): VariableRef[] {
-  const names = variables(named);
-  if (names.length === 0) {
-    throw new InvalidError("there is nothing to follow");
-  }
-  return names;
-}
-
-function checkWait(name: string, milliseconds: number): void {
-  if (!(typeof milliseconds === "number" && milliseconds >= 0)) {
-    throw new InvalidError(`${name} is a number of milliseconds, not ${milliseconds}`);
-  }
 }

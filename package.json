@@ -1,7 +1,7 @@
 {
   "name": "cokuyo",
   "version": "0.7.0",
-  "description": "Client of the Cokuyo SCADA platform: follow, read and write the variables of a plant, in Node.js and in the browser.",
+  "description": "Client of the Cokuyo SCADA platform: follow, read and write the variables of a plant, or connect a machine to it, in Node.js and in the browser.",
   "keywords": [
     "cokuyo",
     "scada",

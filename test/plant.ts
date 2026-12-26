@@ -9,6 +9,7 @@ import { type WebSocket, WebSocketServer } from "ws";
 import {
   ChangePasswordResponseSchema,
   GetCurrentAccountResponseSchema,
+  LoginDriverResponseSchema,
   LoginResponseSchema,
   LoginServiceResponseSchema,
   LogoutResponseSchema,
@@ -26,12 +27,13 @@ import {
   type Request,
   ServerMessageSchema,
 } from "../dist/generated/cokuyo/v1/live_pb.js";
+import type { Publish } from "../dist/generated/cokuyo/v1/publish_pb.js";
 import {
   Quality,
   type ValueSchema,
   type VariableResultSchema,
 } from "../dist/generated/cokuyo/v1/values_pb.js";
-import { type Client, connect } from "../dist/index.js";
+import { type Client, connect, connectDriver, type Driver } from "../dist/index.js";
 
 const PROTOBUF = "application/x-protobuf";
 
@@ -123,12 +125,14 @@ export class Plant {
   answer: (asked: Asked) => Answer | undefined | Promise<Answer | undefined> = () => undefined;
   /** How long the next access tokens last, in milliseconds. */
   tokensLast = 900_000;
+  /** The site whose pages may ask, besides its own. */
+  #allowed: string | undefined;
   /** The account of the cookie. */
   account = 1n;
   readonly #server: Server;
   readonly #live: WebSocketServer;
   readonly #lines = new Queue<Line>();
-  readonly #clients: Client[] = [];
+  readonly #clients: (Client | Driver)[] = [];
   /** How many sessions there were. Each one has a number. */
   #given = 0;
   /** The refresh token that still works. */
@@ -151,7 +155,7 @@ export class Plant {
       };
       this.requests.push(asked);
       const [status, headers, body] = (await this.answer(asked)) ?? this.#answer(asked);
-      response.writeHead(status, headers);
+      response.writeHead(status, { ...headers, ...this.#forOtherSite() });
       if (body instanceof Readable) {
         // One that fails cuts the connection.
         pipeline(body, response, () => {});
@@ -171,6 +175,21 @@ export class Plant {
     const plant = new Plant(server);
     test.after(() => plant.stop());
     return plant;
+  }
+
+  /** Lets the pages of another site ask. */
+  allow(site: string): void {
+    this.#allowed = site;
+    this.answer = ({ method }) => (method === "OPTIONS" ? [204, {}, ""] : undefined);
+  }
+
+  #forOtherSite(): Record<string, string> {
+    return this.#allowed === undefined
+      ? {}
+      : {
+          "access-control-allow-origin": this.#allowed,
+          "access-control-allow-headers": "accept, authorization, content-type",
+        };
   }
 
   #session(isPerson: boolean): MessageInitShape<typeof SessionSchema> {
@@ -194,6 +213,8 @@ export class Plant {
       }
       case "/api/v1/auth/service-login":
         return message(200, LoginServiceResponseSchema, { session: this.#session(false) });
+      case "/api/v1/auth/driver-login":
+        return message(200, LoginDriverResponseSchema, { session: this.#session(false) });
       case "/api/v1/auth/refresh":
         return fromBinary(RefreshLoginRequestSchema, asked.body).refreshToken === this.#refresh
           ? message(200, RefreshLoginResponseSchema, { session: this.#session(true) })
@@ -227,6 +248,13 @@ export class Plant {
     return client;
   }
 
+  /** The program of a driver, which is closed with the plant. */
+  async driver(): Promise<Driver> {
+    const driver = await soon(connectDriver(this.address, { token: "token of the oven" }));
+    this.#clients.push(driver);
+    return driver;
+  }
+
   /** The next connection, before Hello. */
   nextLine(): Promise<Line> {
     return soon(this.#lines.next());
@@ -238,6 +266,14 @@ export class Plant {
     const hello = await line.hello();
     line.welcome();
     return [line, hello];
+  }
+
+  /** The next connection of a driver, whose last message stored is this one. */
+  async enterDriver(lastPublish: number): Promise<Line> {
+    const line = await this.nextLine();
+    await line.hello();
+    line.welcome(10_000, lastPublish);
+    return line;
   }
 
   /** Whether nobody connects for a while. */
@@ -314,8 +350,26 @@ export class Line {
     return heard.value;
   }
 
-  welcome(pingIntervalMs = 10_000): void {
-    this.say({ case: "welcome", value: { limits: { maxMessageBytes: 4 * 1024 * 1024, pingIntervalMs } } });
+  welcome(pingIntervalMs = 10_000, lastPublish?: number): void {
+    const limits = { maxMessageBytes: 4 * 1024 * 1024, pingIntervalMs };
+    const last = lastPublish === undefined ? {} : { lastPublish: BigInt(lastPublish) };
+    this.say({ case: "welcome", value: { limits, ...last } });
+  }
+
+  /** What a driver publishes next. */
+  async publish(): Promise<Publish> {
+    const heard = await this.hear();
+    assert(heard?.case === "publish", `nothing was published, but ${heard?.case}`);
+    return heard.value;
+  }
+
+  /** What a driver published with this number is stored. */
+  publishStored(number: number, unknownVariables: bigint[] = []): void {
+    this.say({ case: "stored", value: { number: BigInt(number), seq: 1n, unknownVariables } });
+  }
+
+  notStored(number: number, error: MessageInitShape<typeof ErrorSchema>): void {
+    this.say({ case: "notStored", value: { number: BigInt(number), error } });
   }
 
   /** The next request, which is of this kind, and its number. */

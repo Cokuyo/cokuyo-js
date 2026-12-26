@@ -118,7 +118,7 @@ export class AlarmsError extends CokuyoError {
 }
 
 /**
- * The write, or what was asked of some alarms, was sent, and no answer came in time: it
+ * The write, what a driver published or what was asked of some alarms was sent, and no answer came in time: it
  * may be done or not. Look at the variable, or at the machine, before writing again.
  */
 export class WriteUnknownError extends CokuyoError {
@@ -161,6 +161,19 @@ export class SessionEndedError extends CokuyoError {
   constructor(error: ServerError) {
     super(`the session ended: ${error.message}`);
     this.error = error;
+  }
+}
+
+/**
+ * Another program connected with the token of the same driver, which has one at a time. This
+ * one does not connect again: they would take the place of each other for ever.
+ */
+export class ReplacedError extends CokuyoError {
+  override readonly name = "ReplacedError";
+
+  /** @internal */
+  constructor() {
+    super("another program connected with the same token, and took the place of this one");
   }
 }
 

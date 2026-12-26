@@ -29,6 +29,11 @@ export type Login =
   | { readonly email: string; readonly password: string; readonly code?: string }
   | "session";
 
+/** How the program of an External driver logs in: with the token of the driver. */
+export interface DriverLogin {
+  readonly driver: string;
+}
+
 /** What proves who asks. */
 export interface Token {
   /** `undefined` when it is the cookie of the browser. */
@@ -43,7 +48,7 @@ const COOKIE: Token = { secret: undefined, renewAt: Number.POSITIVE_INFINITY };
 export class Auth {
   readonly http: Http;
   readonly kind: ClientKind;
-  readonly #login: Login;
+  readonly #login: Login | DriverLogin;
   #token: Token | undefined;
   /** What gives a person the next session. It works only once. */
   #refreshToken = "";
@@ -59,7 +64,7 @@ export class Auth {
   /** Whose the cookie was at the beginning. */
   #owner: GetCurrentAccountResponse | undefined;
 
-  private constructor(http: Http, login: Login) {
+  private constructor(http: Http, login: Login | DriverLogin) {
     const isPerson = login === "session" || "email" in login;
     if (login === "session" && !isBrowser()) {
       throw new InvalidError(
@@ -71,7 +76,7 @@ export class Auth {
     this.kind = isPerson && isBrowser() ? ClientKind.WEB : ClientKind.SDK;
   }
 
-  static async logIn(http: Http, login: Login): Promise<Auth> {
+  static async logIn(http: Http, login: Login | DriverLogin): Promise<Auth> {
     const auth = new Auth(http, login);
     if (login !== "session" && "email" in login) {
       const { email, password, code = "" } = login;
@@ -113,6 +118,11 @@ export class Auth {
     if (this.#login !== "session" && "token" in this.#login) {
       const request = { token: this.#login.token, client: this.kind };
       const { answer, serverTime } = await this.http.send(AUTH.loginService, request);
+      return this.#keep(answer.session, serverTime);
+    }
+    if (this.#login !== "session" && "driver" in this.#login) {
+      const request = { token: this.#login.driver, client: this.kind };
+      const { answer, serverTime } = await this.http.send(AUTH.loginDriver, request);
       return this.#keep(answer.session, serverTime);
     }
     if (!this.#refreshToken) {
@@ -231,6 +241,7 @@ function ended(why: string): SessionEndedError {
   return new SessionEndedError(new ServerError({ code: ErrorCode.UNAUTHENTICATED, message: why }));
 }
 
-function isBrowser(): boolean {
+/** Whether it runs in a page, or in a worker of one. */
+export function isBrowser(): boolean {
   return "document" in globalThis || "WorkerGlobalScope" in globalThis;
 }
