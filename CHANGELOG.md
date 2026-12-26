@@ -4,6 +4,8 @@
 
 - `MachineService`, in `cokuyo/api`: the settings of the machine of a server, without its
   secrets.
+- `account` says what its roles allow in some folder, in `folderActions`, and a role comes with
+  the path of each of its folders.
 - `ListPlugins` takes the `language` of the texts of the forms.
 - `ServerError.translations`: the explanation of the server in other languages. What
   integrations, points, notifiers and gateways say of a failure has them too.

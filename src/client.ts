@@ -30,7 +30,11 @@ import {
   type CurrentScreen as WireScreen,
 } from "./generated/cokuyo/v1/auth_service_pb.js";
 import { GraphicsService } from "./generated/cokuyo/v1/graphic_service_pb.js";
-import { BuiltInRole, TenantAction as WireTenantAction } from "./generated/cokuyo/v1/role_pb.js";
+import {
+  BuiltInRole,
+  type FolderAction,
+  TenantAction as WireTenantAction,
+} from "./generated/cokuyo/v1/role_pb.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
 import * as history from "./history.js";
 import { Alarms } from "./live/alarms.js";
@@ -151,6 +155,8 @@ export interface Account {
    * server checks every request anyway.
    */
   readonly actions: readonly TenantAction[];
+  /** What its roles allow in some folder at least. What a folder allows comes with it. */
+  readonly folderActions: readonly FolderAction[];
   /** How a person logs in. `undefined` for a program. */
   readonly loginWays: LoginWays | undefined;
   /** How a person wants to see Cokuyo. */
@@ -761,6 +767,7 @@ function readAccount(wire: GetCurrentAccountResponse): Account {
     email,
     roles,
     actions: (wire.permissions?.tenant ?? []).flatMap((action) => TENANT_ACTIONS.get(action) ?? []),
+    folderActions: [...new Set((wire.permissions?.rules ?? []).flatMap(({ actions }) => actions))],
     loginWays: wire.loginWays && readLoginWays(wire.loginWays),
     preferences: {
       ...(language === undefined ? {} : { language }),

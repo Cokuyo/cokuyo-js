@@ -175,6 +175,7 @@ test("a person chooses how to see it", async (t) => {
     email: "ana@example.com",
     roles: [{ builtIn: "OPERATOR" }, { name: "Night shift" }],
     actions: ["views", "audit"],
+    folderActions: [],
     preferences: { language: "es", theme: "dark" },
     passwordLength: 12,
     screen: { id: 9, name: "Control room 1", endsAt: new Date(1_700_000_000_000) },

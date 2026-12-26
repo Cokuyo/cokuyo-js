@@ -40,6 +40,7 @@ test("a token that is refused is changed for another once", async (t) => {
     email: undefined,
     roles: [],
     actions: [],
+    folderActions: [],
     preferences: {},
     passwordLength: 0,
     screen: undefined,
