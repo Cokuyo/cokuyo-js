@@ -7,8 +7,9 @@ import type {
   ActOnAlarmsResponseSchema,
   AlarmUpdateSchema,
 } from "../dist/generated/cokuyo/v1/active_alarms_pb.js";
-import { AlarmPriority } from "../dist/generated/cokuyo/v1/alarm_pb.js";
+import { AlarmPriority, LimitLevel } from "../dist/generated/cokuyo/v1/alarm_pb.js";
 import { ErrorCode } from "../dist/generated/cokuyo/v1/error_pb.js";
+import { FolderAction } from "../dist/generated/cokuyo/v1/role_pb.js";
 import {
   type AlarmNews,
   AlarmsError,
@@ -41,7 +42,7 @@ function update(line: Line, subscription: number, more: MessageInitShape<typeof 
 async function open(plant: Plant): Promise<[Line, number]> {
   const [line] = await plant.enter();
   const [id, { subscription }] = await line.asked("subscribeAlarms");
-  line.reply(id, { case: "subscribeAlarms", value: {} });
+  line.reply(id, { case: "subscribeAlarms", value: { longestShelvingMs: 28_800_000n } });
   return [line, subscription];
 }
 
@@ -79,6 +80,24 @@ suite("alarms", { concurrency: true }, () => {
     assert.equal(last?.isOver, false);
     assert.equal(last?.value?.data, 90);
     assert.deepEqual([last?.acknowledged?.by.name, last?.acknowledged?.comment], ["Ana", "on my way"]);
+  });
+
+  test("an alarm says what its message means and what may be done with it", async (t) => {
+    const plant = await Plant.start(t);
+    const [following, line, number] = await follow(plant, await plant.client());
+    assert.equal(following.longestShelving, 28_800_000);
+    const condition = {
+      condition: { case: "limit", value: { level: LimitLevel.HIGH, limit: 80 } },
+    } as const;
+    const automatic = { condition, unit: "rpm" };
+    const actions = [FolderAction.ACKNOWLEDGE];
+    const alarm: Alarm = { ...active(1, 5), automatic, actions } as Alarm;
+    update(line, number, { changed: [alarm, active(2, 4)] });
+    const [first, second] = (await news(following)).changed;
+    assert.equal(first?.automatic?.unit, "rpm");
+    assert.equal(first?.automatic?.condition?.condition.case, "limit");
+    assert.deepEqual(first?.actions, actions);
+    assert.deepEqual([second?.automatic, second?.actions], [undefined, []]);
   });
 
   test("after a cut only what is different is told", async (t) => {

@@ -93,4 +93,9 @@ export class FollowingAlarms extends Following<AlarmNews> {
   get isCurrent(): boolean {
     return this.#alarms.isCurrent;
   }
+
+  /** The longest that the plant lets an alarm be shelved for, in milliseconds. */
+  get longestShelving(): number {
+    return this.#alarms.longestShelving;
+  }
 }

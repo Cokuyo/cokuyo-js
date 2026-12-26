@@ -87,6 +87,7 @@ test("a search says what it wants and reads who did what", async (t) => {
       alarm: undefined,
       priority: undefined,
       message: undefined,
+      automatic: undefined,
       object: undefined,
       before: 20.5,
       after: 9007199254740993n,

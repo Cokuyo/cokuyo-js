@@ -8,8 +8,13 @@
 - `Init`, in `cokuyo/api`, is the type of what a request may be written as.
 - `account` also gives the email, the roles, the preferences and how long a new password
   must be. `changePreferences` chooses the language and the theme.
+- The alarms and their events have what an automatic message says, in `automatic`, to write it
+  in another language. An alarm says what the account may do with it, in `actions`, and
+  `FollowingAlarms.longestShelving` for how long it can be shelved.
 - `ServerError.reason` and `details` say what exactly is wrong, for a program that explains
   it in another language.
+- Fixed: a page that followed something while its person changed their password could lose
+  the session.
 
 ## 0.5.0
 

@@ -7,6 +7,7 @@ import {
   type ActiveAlarm as WireAlarm,
 } from "../generated/cokuyo/v1/active_alarms_pb.js";
 import type { ServerMessage } from "../generated/cokuyo/v1/live_pb.js";
+import { safe } from "../values.js";
 import { Feed } from "./feed.js";
 import { anotherAnswer } from "./latest.js";
 import type { Answer, Body, Follows } from "./live.js";
@@ -34,6 +35,7 @@ export class Alarms implements Follows {
   #arriving: WireAlarm[] = [];
   /** Whether what arrives is the whole list, as on a new connection. */
   #isFirst = true;
+  #longestShelving = 0;
 
   constructor(request: MessageInitShape<typeof SubscribeAlarmsRequestSchema>) {
     this.#request = request;
@@ -46,6 +48,11 @@ export class Alarms implements Follows {
   /** Whether the list was up to date when the program took the last news. */
   get isCurrent(): boolean {
     return this.#isKnownCurrent;
+  }
+
+  /** The longest that an alarm can be shelved for, in milliseconds. */
+  get longestShelving(): number {
+    return this.#longestShelving;
   }
 
   #take(): AlarmNews | undefined {
@@ -80,6 +87,7 @@ export class Alarms implements Follows {
     if (answer.case !== "subscribeAlarms") {
       throw anotherAnswer();
     }
+    this.#longestShelving = safe(answer.value.longestShelvingMs);
   }
 
   receive(message: ServerMessage["message"]): void {
