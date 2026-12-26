@@ -205,6 +205,30 @@ test("a page of another place is told why it cannot connect", async (t) => {
     const connected = cokuyo.connect(address, { token: "token" });
     return connected.then(String, (error: Error) => `${error.name}: ${error.message}`);
   }, plant.address);
-  assert.match(why, /^NotConnectedError: .*only the pages of http:\/\/localhost/);
+  assert.match(why, /^NotConnectedError: .*`http.allowed_sites`.* has "http:\/\/localhost/);
+  const driver = await page.evaluate(async (address) => {
+    const connected = cokuyo.connectDriver(address, { token: "token" });
+    return connected.then(String, (error: Error) => `${error.name}: ${error.message}`);
+  }, plant.address);
+  assert.match(driver, /^InvalidError: a driver runs in Node.js/);
+  await page.context().close();
+});
+
+test("a page of another place that is allowed works with its token, and without cookies", async (t) => {
+  const [plant, other] = [await Plant.start(t), await Plant.start(t)];
+  const page = await open(other);
+  plant.allow(other.address);
+  const following = page.evaluate(async (address) => {
+    globalThis.client = await cokuyo.connect(address, { token: "token" });
+    globalThis.line = await client.follow("/temperature");
+  }, plant.address);
+  const [line, hello] = await plant.enter();
+  assert.equal(hello.accessToken, "access-1");
+  assert.equal(hello.client, ClientKind.SDK);
+  assert.equal(line.headers.origin, other.address);
+  const [id] = await line.asked("subscribe");
+  line.open(id, [[7, 20]]);
+  await soon(following);
+  assert.deepEqual(await soon(next(page)), [20, true]);
   await page.context().close();
 });

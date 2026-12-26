@@ -1,0 +1,67 @@
+<!doctype html>
+<!--
+  A variable of a plant, live, in a page of your own site. Copy this file, change the three
+  lines under "Your plant", and put it on your site: there is nothing to install.
+
+  - Whoever maintains the server adds your site to `http.allowed_sites`, in its settings file.
+  - The token is that of a service account. Whoever opens the page can read it, so its role
+    should only view what the page shows.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title>A live value</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font: 1rem system-ui, sans-serif;
+      }
+      body {
+        display: grid;
+        place-content: center;
+        min-height: 90vh;
+        text-align: center;
+      }
+      output {
+        font-size: 5rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .old {
+        opacity: 0.4;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="name">A live value</h1>
+    <output id="value" class="old">…</output>
+    <p id="state" role="status">Connecting</p>
+    <script type="module">
+      import { connect } from "https://esm.sh/cokuyo@0.7.0";
+
+      // Your plant.
+      const ADDRESS = "https://planta-norte";
+      const TOKEN = "cky_...";
+      const VARIABLE = "/north/line1/temperature";
+
+      const [name, value, state] = ["name", "value", "state"].map((id) => document.getElementById(id));
+      name.textContent = VARIABLE;
+      try {
+        const plant = await connect(ADDRESS, { token: TOKEN });
+        for await (const news of await plant.follow(VARIABLE)) {
+          if (news.type === "lost") {
+            throw news.error;
+          }
+          const isGood = news.isCurrent && news.value?.quality === "good";
+          value.textContent = news.value?.data ?? "—";
+          value.classList.toggle("old", !isGood);
+          const quality = news.value ? `Quality: ${news.value.quality}` : "No value yet";
+          state.textContent = news.isCurrent ? quality : "No connection: this is the last known value";
+        }
+      } catch (error) {
+        value.classList.add("old");
+        state.textContent = error.message;
+      }
+    </script>
+  </body>
+</html>

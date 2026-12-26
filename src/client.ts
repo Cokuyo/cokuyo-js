@@ -9,6 +9,7 @@ import {
 } from "./alarms.js";
 import { Auth, type Login } from "./auth.js";
 import { type Api, api } from "./calls.js";
+import { checkWait, microseconds, some } from "./checks.js";
 import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors.js";
 import type {
   AlarmPriority,
@@ -29,8 +30,13 @@ import {
   type LoginWays as WireLoginWays,
   type CurrentScreen as WireScreen,
 } from "./generated/cokuyo/v1/auth_service_pb.js";
+import { BackupsService } from "./generated/cokuyo/v1/backup_service_pb.js";
 import { GraphicsService } from "./generated/cokuyo/v1/graphic_service_pb.js";
-import { BuiltInRole, TenantAction as WireTenantAction } from "./generated/cokuyo/v1/role_pb.js";
+import {
+  BuiltInRole,
+  type FolderAction,
+  TenantAction as WireTenantAction,
+} from "./generated/cokuyo/v1/role_pb.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
 import * as history from "./history.js";
 import { Alarms } from "./live/alarms.js";
@@ -151,6 +157,8 @@ export interface Account {
    * server checks every request anyway.
    */
   readonly actions: readonly TenantAction[];
+  /** What its roles allow in some folder at least. What a folder allows comes with it. */
+  readonly folderActions: readonly FolderAction[];
   /** How a person logs in. `undefined` for a program. */
   readonly loginWays: LoginWays | undefined;
   /** How a person wants to see Cokuyo. */
@@ -222,15 +230,16 @@ export interface Preferences {
 /**
  * Logs in at a server.
  *
- * In a browser, only the pages of the server itself can do it, so its address is
- * `location.origin`.
+ * In a page of the server itself, its address is `location.origin`. The page of another site
+ * can do it only if whoever maintains the server allows that site, in `http.allowed_sites` of
+ * its settings file, and always with a token.
  *
  * @param address Such as `"https://planta-norte"` or `"planta-norte:8443"`.
  * @throws {CokuyoError} When the server cannot be reached or refuses the login.
  */
 export async function connect(address: string, login: Login, options: ConnectOptions = {}): Promise<Client> {
   const auth = await Auth.logIn(new Http(serverUrl(address)), login);
-  return new Client(auth, options);
+  return new Client(auth, new Live(auth, options.onConnection));
 }
 
 /**
@@ -261,9 +270,9 @@ export class Client {
   readonly #live: Live;
 
   /** @internal */
-  constructor(auth: Auth, options: ConnectOptions) {
+  constructor(auth: Auth, live: Live) {
     this.#auth = auth;
-    this.#live = new Live(auth, options.onConnection);
+    this.#live = live;
   }
 
   /**
@@ -335,10 +344,7 @@ export class Client {
         "a write can be insisted on for 10 minutes at most, which is how long the server remembers it",
       );
     }
-    if (time && Number.isNaN(time.getTime())) {
-      throw new InvalidError("the time of the value is not valid");
-    }
-    const sourceTimeUs = time && { sourceTimeUs: BigInt(time.getTime()) * 1000n };
+    const sourceTimeUs = time && { sourceTimeUs: microseconds(time) };
     const writeId = crypto.getRandomValues(new BigUint64Array(1))[0] as bigint;
     const all = Array.from(values, ([name, data]) => {
       const variable =
@@ -658,12 +664,25 @@ export class Client {
   }
 
   /**
+   * Takes away the whole tenant in one file of any size: its variables, their history, its
+   * views, integrations, accounts and events. Nobody can open it without `password`, which
+   * has 12 characters or more. It needs the permissions `Tenant` and `Accounts`. When it is
+   * cut, reading it fails, as with {@link downloadHistory}.
+   *
+   * @throws {CokuyoError} When it did not begin.
+   */
+  async exportTenant(password: string): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+    this.#checkOpen();
+    return this.#auth.download(BackupsService.method.exportTenant, { password });
+  }
+
+  /**
    * The calls of a service of `cokuyo/api`, which has the rest of what a server does: the
    * tree of variables, users, roles, integrations, plant gateways and settings.
    *
    * Each one is sent once. If the connection fails, what was asked may be done or not.
-   * What gives a file is in {@link downloadHistory}, {@link downloadEvents} and
-   * {@link graphicFile}.
+   * What gives a file is in {@link downloadHistory}, {@link downloadEvents},
+   * {@link graphicFile} and {@link exportTenant}.
    */
   api<Methods extends GenServiceMethods>(service: GenService<Methods>): Api<GenService<Methods>> {
     return api(async (rpc, request) => {
@@ -761,6 +780,7 @@ function readAccount(wire: GetCurrentAccountResponse): Account {
     email,
     roles,
     actions: (wire.permissions?.tenant ?? []).flatMap((action) => TENANT_ACTIONS.get(action) ?? []),
+    folderActions: [...new Set((wire.permissions?.rules ?? []).flatMap(({ actions }) => actions))],
     loginWays: wire.loginWays && readLoginWays(wire.loginWays),
     preferences: {
       ...(language === undefined ? {} : { language }),
@@ -789,19 +809,4 @@ function writeTheme(theme: "light" | "dark"): Theme {
     throw new InvalidError(`a theme is "light" or "dark", not ${JSON.stringify(theme)}`);
   }
   return known;
-}
-
-/** Following nothing would wait for ever. */
-function some(named: VariableRef | Iterable<VariableRef>): VariableRef[] {
-  const names = variables(named);
-  if (names.length === 0) {
-    throw new InvalidError("there is nothing to follow");
-  }
-  return names;
-}
-
-function checkWait(name: string, milliseconds: number): void {
-  if (!(typeof milliseconds === "number" && milliseconds >= 0)) {
-    throw new InvalidError(`${name} is a number of milliseconds, not ${milliseconds}`);
-  }
 }

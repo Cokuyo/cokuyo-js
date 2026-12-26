@@ -13,6 +13,7 @@
  *   changed what.
  * - {@link Client.followAlarms} gives the alarms that need attention, and
  *   {@link Client.acknowledge} says that somebody takes care of them.
+ * - {@link connectDriver} is for a program that connects a machine or a system of your own.
  * - {@link Client.api} has the rest: the tree of variables, users, roles and settings.
  *
  * @module
@@ -50,6 +51,14 @@ export {
   type TenantAction,
   type WriteOptions,
 } from "./client.js";
+export type { Command, CommandNews } from "./commands.js";
+export {
+  connectDriver,
+  type Driver,
+  type DriverOptions,
+  type PublishOptions,
+  type QualityOptions,
+} from "./driver.js";
 export {
   AlarmsError,
   ClosedError,
@@ -61,6 +70,7 @@ export {
   NotConnectedError,
   NothingLeftError,
   NotUnderstoodError,
+  ReplacedError,
   ServerError,
   SessionEndedError,
   VariablesError,

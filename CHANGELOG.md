@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.0
+
+- `connectDriver`: the program of an External driver, in Node.js. It publishes values and
+  qualities, also late ones, and takes to its device what others write. `ReplacedError` is for
+  when another program takes its place.
+- It works in the pages of other sites, when the server allows them in `http.allowed_sites`. If
+  a page cannot connect, the error says what to look at. `examples/page.html` is one to copy.
+- `MachineService`, in `cokuyo/api`: the settings of the machine of a server, without its
+  secrets.
+- `account` says what its roles allow in some folder, in `folderActions`, and a role comes with
+  the path of each of its folders.
+- `TryProfile`, in `ProfilesService`: what the steps of a conversion profile make of a value.
+- `Plugin`, in `ListPlugins`, says how it works, in `guide`, and what its points can be, in `slots`.
+- `exportTenant`: the whole tenant in one file.
+- `ListPlugins` takes the `language` of the texts of the forms.
+- `ServerError.translations`: the explanation of the server in other languages. What
+  integrations, points, notifiers and gateways say of a failure has them too.
+- `updateProvider`, in `ProvidersService`, takes another `clientId`.
+
 ## 0.6.0
 
 - `connect` takes the `code` of the second factor of a person, when the server asks for one.

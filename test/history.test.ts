@@ -199,3 +199,12 @@ test("the file of an image comes whole", async (t) => {
   plant.answer = () => refusal(404, ErrorCode.NOT_FOUND, "no");
   await assert.rejects(soon(client.graphicFile(8n)), ServerError);
 });
+
+test("a whole tenant comes in one file", async (t) => {
+  const plant = await Plant.start(t);
+  const client = await plant.client();
+  plant.answer = () => [200, { "content-type": "application/octet-stream" }, Readable.from(["who", "le"])];
+  const file = await soon(client.exportTenant("a long enough sentence"));
+  assert.equal(await new Response(file).text(), "whole");
+  assert.equal(plant.requests.at(-1)?.path, "/api/v1/tenant/export");
+});

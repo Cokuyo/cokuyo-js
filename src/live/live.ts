@@ -11,6 +11,7 @@ import {
   WriteUnknownError,
 } from "../errors.js";
 import type { Reply, RequestSchema, ServerMessage } from "../generated/cokuyo/v1/live_pb.js";
+import type { Publisher } from "./publisher.js";
 import { type Failure, failure, Socket } from "./socket.js";
 import { after } from "./timer.js";
 
@@ -121,6 +122,8 @@ interface Line {
 export class Live {
   readonly #auth: Auth;
   readonly #tell: ((connection: Connection) => void) | undefined;
+  /** What a driver publishes. A client of an account has none. */
+  readonly #publisher: Publisher | undefined;
   #connection: Connection = { state: "idle" };
   /** In the order they were asked, by the numbers of their requests. */
   readonly #asks = new Map<number, Ask>();
@@ -130,12 +133,22 @@ export class Live {
   #line: Line | undefined;
   #isWorking = false;
   #isClosed = false;
+  /** Why a driver does nothing more, although the program did not close it. */
+  #over: CokuyoError | undefined;
   /** Ends what the work is waiting for. */
   #wake: () => void = () => {};
 
-  constructor(auth: Auth, tell?: (connection: Connection) => void) {
+  constructor(auth: Auth, tell?: (connection: Connection) => void, publisher?: Publisher) {
     this.#auth = auth;
     this.#tell = tell;
+    this.#publisher = publisher;
+    if (publisher) {
+      publisher.start({
+        changed: () => this.#work(),
+        whyNot: () => this.#whyNot() ?? new NotConnectedError("the server takes too long"),
+      });
+      this.#work();
+    }
   }
 
   get connection(): Connection {
@@ -146,11 +159,17 @@ export class Live {
     return this.#isClosed;
   }
 
+  /** Why nothing else can be asked. */
+  get #ended(): CokuyoError | undefined {
+    return this.#isClosed ? new ClosedError() : this.#over;
+  }
+
   /** Asks something once, and insists on it for a while if the connection is lost. */
   ask(body: Body, isWrite: boolean, patience: number): Promise<Answer> {
     return new Promise((resolve, reject) => {
-      if (this.#isClosed) {
-        reject(new ClosedError());
+      const ended = this.#ended;
+      if (ended) {
+        reject(ended);
         return;
       }
       this.#lastRequest += 1;
@@ -164,8 +183,9 @@ export class Live {
 
   /** Follows something, until what it gives is called. */
   async follow(what: Follows, patience: number): Promise<{ resume(): void; stop(): void }> {
-    if (this.#isClosed) {
-      throw new ClosedError();
+    const ended = this.#ended;
+    if (ended) {
+      throw ended;
     }
     const followed: Followed = {
       what,
@@ -214,7 +234,9 @@ export class Live {
   }
 
   get #isNeeded(): boolean {
-    return this.#asks.size > 0 || this.#followed.size > 0;
+    // A driver is connected also when it says nothing.
+    const isDriver = this.#publisher !== undefined && !this.#ended;
+    return isDriver || this.#asks.size > 0 || this.#followed.size > 0;
   }
 
   /** Why there is no connection. */
@@ -237,7 +259,9 @@ export class Live {
     this.#isWorking = true;
     void this.#keepConnected().finally(() => {
       this.#isWorking = false;
-      this.#set({ state: "idle" });
+      if (!this.#over || this.#isClosed) {
+        this.#set({ state: "idle" });
+      }
       // It may have been needed again just now.
       if (this.#isNeeded) {
         this.#work();
@@ -262,6 +286,8 @@ export class Live {
       // Hello may be what finds out that a token ended, but only once.
       const isRefused = isOfTheToken(error);
       if (next === "stop" || (isRefused && isTokenInDoubt)) {
+        // A driver that was replaced would take the place of the other one.
+        this.#over = this.#publisher && error;
         this.#endAll(error, error);
         return;
       }
@@ -337,6 +363,7 @@ export class Live {
             };
             this.#line = line;
             this.#renew(line, token.renewAt - Date.now());
+            this.#publisher?.opened(socket.lastPublish);
             this.#set({ state: "open" });
             this.#sendWhatWaits();
           },
@@ -397,7 +424,8 @@ export class Live {
     if (!line) {
       return;
     }
-    const hasRoom = () => line.waiting.size < MAX_REQUESTS;
+    const room = () => MAX_REQUESTS - line.waiting.size - (this.#publisher?.inFlight ?? 0);
+    const hasRoom = () => room() > 0;
     for (const followed of this.#followed) {
       if (!hasRoom()) {
         return;
@@ -427,6 +455,7 @@ export class Live {
         this.#giveUp(id, failure(error).error);
       }
     }
+    this.#publisher?.send(room(), (value) => line.socket.send({ case: "publish", value }));
   }
 
   /** The answer to something asked once, which may have been given up on. */
@@ -584,6 +613,11 @@ export class Live {
         }
         break;
       }
+      case "stored":
+      case "notStored":
+        this.#publisher?.received(message);
+        this.#sendWhatWaits();
+        break;
     }
   }
 
@@ -612,6 +646,7 @@ export class Live {
       }
       followed.what.lost();
     }
+    this.#publisher?.lost();
   }
 
   #endAll(ofAsks: CokuyoError, ofFollowed: CokuyoError | undefined): void {
@@ -621,6 +656,7 @@ export class Live {
     for (const followed of [...this.#followed]) {
       this.#end(followed, ofFollowed);
     }
+    this.#publisher?.stop(ofAsks);
   }
 }
 

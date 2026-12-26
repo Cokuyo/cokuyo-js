@@ -1,7 +1,8 @@
 # cokuyo
 
 The JavaScript and TypeScript SDK of [Cokuyo](https://github.com/Cokuyo), a SCADA
-platform. It follows, reads and writes the variables of a plant, and gives their history.
+platform. It follows, reads and writes the variables of a plant, and gives their history. In
+Node.js, it also connects a machine or a system of your own as a driver.
 
 ```sh
 npm install cokuyo
@@ -26,10 +27,42 @@ for await (const news of await plant.follow(["/north/line1/temperature"])) {
 ```
 
 It does the same as the [Rust SDK](https://github.com/Cokuyo/cokuyo-rust) when the network
-fails. The administration of a plant (its tree, users and roles) is not in it yet. Until
-version 1.0, anything may change.
+fails. Until version 1.0, anything may change.
 
 It needs Node.js 22 or later, or a browser of today, and it is an ES module.
+
+## A driver of your own
+
+A program that reads a machine or a system by itself registers as an **External driver** in
+Cokuyo, which gives it a token. It uses only the variables in the table of that driver, and it
+runs in Node.js: a page would show its token to whoever opens it.
+
+```js
+import { connectDriver } from "cokuyo";
+
+const oven = await connectDriver("https://planta-norte", { token });
+await oven.publish("/north/oven/temperature", 21.5);
+
+// What people and other programs write, to take it to the device.
+for await (const news of await oven.commands("/north/oven/target")) {
+  if (news.type === "command") {
+    try {
+      await heatTo(news.value.data);
+      await news.applied();
+    } catch (error) {
+      await news.failed(error);
+    }
+  }
+}
+```
+
+- While the program is away, its variables are marked as not trusted, and whoever writes one
+  that it takes to the device is told at once.
+- `publishAll` gives up to 10,000 values at once, which is the fast way.
+- `setQuality` marks some variables when the device does not answer.
+- `publish(..., { isLate: true })` gives old values, which only go to the history.
+- A driver has one program at a time. When another one connects with the same token, this one
+  gets a `ReplacedError` and does not try again.
 
 ## When the connection is lost
 
@@ -45,6 +78,9 @@ every 30 seconds.
   twice. After that it is a `WriteUnknownError`: it may be done or not.
 - **A write that the server refused** is never sent again by itself. After an order of 50
   and another of 60, a late 50 would win.
+- **What a driver publishes** is sent again for 10 seconds, or for as long as the program
+  says. It is stored in order and never twice. Then the driver gives back the quality that its
+  variables had, and takes its commands again.
 
 To go on after a restart of the program, keep `lastSeq` with your own data and give it to
 `followEvery(..., { after: lastSeq })`. The SDK keeps nothing on disk.
@@ -54,8 +90,7 @@ To show how the connection is, look at `plant.connection`, or give `connect` a f
 
 ## In a browser
 
-It works in the pages that the server itself serves. A server refuses those of any other
-site.
+In the pages of the server itself, a person logs in:
 
 ```js
 const plant = await connect(location.origin, { email, password });
@@ -65,6 +100,38 @@ const same = await connect(location.origin, "session");
 
 The session is in a cookie that no code of the page can read. It lasts until
 `plant.logOut()`, or until the server ends it.
+
+### In a page of another site
+
+A portal of your own, on its own address, can show the plant too:
+
+1. Whoever maintains the server adds the site to its settings file, and restarts it. It is
+   exactly what the browser shows, without a path. It is `https`, or `http://localhost` to try
+   it.
+
+   ```yaml
+   http:
+     allowed_sites: [https://portal.example.com]
+   ```
+
+2. The page connects with the token of a service account: `connect(address, { token })`. It
+   cannot log in with an email, and it never uses the session that somebody has open in Cokuyo.
+
+**Whoever opens the page can read its token**, and do with it all that its role allows. Give it
+a role that only views what the page shows.
+
+[examples/page.html](https://github.com/Cokuyo/cokuyo-js/blob/main/examples/page.html) is a
+whole page to copy, which needs nothing installed.
+
+When it cannot connect, the browser does not say why. Look at three things:
+
+- **The certificate.** Open the address of the server in the same browser. If it warns, that
+  computer does not trust the server yet, and the page cannot ask you about it.
+- **The site**, in `allowed_sites`. `https://portal.example.com` and
+  `https://www.portal.example.com` are two.
+- **The local network.** For a page of the internet that reaches a server of the plant, Chrome
+  asks the person whether the site may look for devices of the local network. If they said no,
+  they can change it in the settings of the site, at the left of the address.
 
 ## The alarms
 
@@ -145,7 +212,8 @@ The messages are those of the protocol: ids are `bigint`, and times are in micro
 call is sent once, so if the connection fails, what was asked may be done or not.
 
 A `ServerError` has the explanation of the server in English. To explain it in another
-language, use its `reason`, such as `"NAME_TAKEN"`, and its `details`.
+language, use its `reason`, such as `"NAME_TAKEN"`, and its `details`. Many of those without
+a reason come already in Spanish, in `translations.es`.
 
 ## Whom to trust
 
@@ -174,6 +242,13 @@ node examples/watch.js /north/line1/temperature
 node examples/write.js /north/pump1/speed 1200
 node examples/count.js /north/line1/boxes
 node examples/alarms.js /north
+```
+
+`driver.js` is a simulated oven, whose token is that of an External driver with
+`/north/oven/temperature` and `/north/oven/target` in its table:
+
+```sh
+node examples/driver.js /north/oven
 ```
 
 ## License

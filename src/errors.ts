@@ -28,6 +28,11 @@ export class ServerError extends CokuyoError {
   /** The explanation of the server, in English, for people. */
   readonly explanation: string;
   /**
+   * The same in other languages, by their tag, such as `es`. Empty when the server only has
+   * it in English.
+   */
+  readonly translations: Readonly<Record<string, string>>;
+  /**
    * What exactly is wrong. `undefined` when the server gave no reason, or one that this
    * version does not know: a program shows the {@link explanation} then.
    */
@@ -69,6 +74,7 @@ export class ServerError extends CokuyoError {
     super(`${about}${error.message} (${known})${item}`);
     this.code = known;
     this.explanation = error.message;
+    this.translations = error.translations ?? {};
     const reason = WireErrorReason[error.reason ?? 0] as keyof typeof WireErrorReason | undefined;
     this.reason = reason === "UNSPECIFIED" ? undefined : reason;
     this.details = error.details ?? {};
@@ -112,7 +118,7 @@ export class AlarmsError extends CokuyoError {
 }
 
 /**
- * The write, or what was asked of some alarms, was sent, and no answer came in time: it
+ * The write, what a driver published or what was asked of some alarms was sent, and no answer came in time: it
  * may be done or not. Look at the variable, or at the machine, before writing again.
  */
 export class WriteUnknownError extends CokuyoError {
@@ -155,6 +161,19 @@ export class SessionEndedError extends CokuyoError {
   constructor(error: ServerError) {
     super(`the session ended: ${error.message}`);
     this.error = error;
+  }
+}
+
+/**
+ * Another program connected with the token of the same driver, which has one at a time. This
+ * one does not connect again: they would take the place of each other for ever.
+ */
+export class ReplacedError extends CokuyoError {
+  override readonly name = "ReplacedError";
+
+  /** @internal */
+  constructor() {
+    super("another program connected with the same token, and took the place of this one");
   }
 }
 
