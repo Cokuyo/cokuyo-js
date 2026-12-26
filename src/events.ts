@@ -282,6 +282,11 @@ export async function download(
   return auth.download(EVENTS.exportEvents, { ...asked(options), format });
 }
 
+export async function authors(auth: Auth): Promise<EventAuthor[]> {
+  const { authors } = await auth.ask(EVENTS.listEventAuthors, {});
+  return authors.map(eventAuthor);
+}
+
 export async function verify(auth: Auth, journal: EventJournal, since: string): Promise<Verified> {
   const wireJournal: WireJournal = named(WireJournal, "journal", journal);
   let after = since;

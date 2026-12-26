@@ -119,7 +119,8 @@ const { problem, last } = await plant.verifyEvents("audit");
 
 The newest come first, 100 unless `limit` says another number. `eventPages` gives all of
 them and `downloadEvents` a file. The account gets only what it may read: writes, changes
-of the configuration and logins need the permission `Audit`.
+of the configuration and logins need the permission `Audit`. With it, `eventAuthors` says who
+can be looked for with `account` and `integration`.
 
 `verifyEvents` checks that nobody changed or took out an entry. Keep `last` somewhere
 outside the server and give it back the next time: then not even whoever can write on its

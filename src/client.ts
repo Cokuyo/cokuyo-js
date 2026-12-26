@@ -13,6 +13,7 @@ import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors
 import type {
   AlarmPriority,
   DownloadEventsOptions,
+  EventAuthor,
   EventJournal,
   EventPagesOptions,
   EventsOptions,
@@ -613,6 +614,17 @@ export class Client {
   ): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
     this.#checkOpen();
     return events.download(this.#auth, options);
+  }
+
+  /**
+   * The accounts and the integrations whose events can be looked for, by their name, with
+   * only their kind, their id and their name. It needs the permission `Audit`.
+   *
+   * @throws {CokuyoError} When they could not be read.
+   */
+  async eventAuthors(): Promise<EventAuthor[]> {
+    this.#checkOpen();
+    return events.authors(this.#auth);
   }
 
   /**

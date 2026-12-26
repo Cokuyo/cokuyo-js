@@ -10,6 +10,7 @@ import {
   EventChainProblemKind,
   EventJournal,
   EventPlace,
+  ListEventAuthorsResponseSchema,
   ReadEventsResponseSchema,
   VerifyEventsResponseSchema,
 } from "../dist/generated/cokuyo/v1/events_pb.js";
@@ -195,4 +196,20 @@ test("what is wrong is said before asking", async (t) => {
   assert.equal(asked(plant).length, 0);
   plant.answer = () => refusal(403, ErrorCode.PERMISSION_DENIED, "no");
   await assert.rejects(client.events({ categories: ["access"] }), ServerError);
+});
+
+test("who can be looked for is asked once", async (t) => {
+  const plant = await Plant.start(t);
+  const client = await plant.client();
+  plant.answer = () =>
+    message(200, ListEventAuthorsResponseSchema, {
+      authors: [{ kind: EventAuthorKind.SCREEN, id: 7n, name: "Room 1" }],
+    });
+  const [author, ...others] = await soon(client.eventAuthors());
+  assert.deepEqual(others, []);
+  assert.deepEqual([author?.kind, author?.id, author?.name], ["screen", 7, "Room 1"]);
+  assert.deepEqual(
+    asked(plant).map(({ path }) => path),
+    ["/api/v1/events/authors"],
+  );
 });

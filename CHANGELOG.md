@@ -16,6 +16,7 @@
   variable, and the first one of each role.
 - `GraphicsService`, in `cokuyo/api`: the images and the symbols that a tenant gives to its
   views. `plant.graphicFile` gives the file of one.
+- `BackupsService`, in `cokuyo/api`: the copies of a server, and a whole tenant in one file.
 - `isStill` of a view, for one where nothing moves.
 - `Init`, in `cokuyo/api`, is the type of what a request may be written as.
 - `account` also gives the email, the roles, what they allow on the tenant, the preferences
@@ -23,6 +24,7 @@
 - The alarms and their events have what an automatic message says, in `automatic`, to write it
   in another language. An alarm says what the account may do with it, in `actions`, and
   `FollowingAlarms.longestShelving` for how long it can be shelved.
+- `eventAuthors`: the accounts and the integrations whose events can be looked for.
 - `ServerError.reason` and `details` say what exactly is wrong, for a program that explains
   it in another language.
 - Fixed: a page that followed something while its person changed their password could lose
