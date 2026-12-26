@@ -29,6 +29,7 @@ import {
   type LoginWays as WireLoginWays,
   type CurrentScreen as WireScreen,
 } from "./generated/cokuyo/v1/auth_service_pb.js";
+import { BackupsService } from "./generated/cokuyo/v1/backup_service_pb.js";
 import { GraphicsService } from "./generated/cokuyo/v1/graphic_service_pb.js";
 import {
   BuiltInRole,
@@ -664,12 +665,25 @@ export class Client {
   }
 
   /**
+   * Takes away the whole tenant in one file of any size: its variables, their history, its
+   * views, integrations, accounts and events. Nobody can open it without `password`, which
+   * has 12 characters or more. It needs the permissions `Tenant` and `Accounts`. When it is
+   * cut, reading it fails, as with {@link downloadHistory}.
+   *
+   * @throws {CokuyoError} When it did not begin.
+   */
+  async exportTenant(password: string): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+    this.#checkOpen();
+    return this.#auth.download(BackupsService.method.exportTenant, { password });
+  }
+
+  /**
    * The calls of a service of `cokuyo/api`, which has the rest of what a server does: the
    * tree of variables, users, roles, integrations, plant gateways and settings.
    *
    * Each one is sent once. If the connection fails, what was asked may be done or not.
-   * What gives a file is in {@link downloadHistory}, {@link downloadEvents} and
-   * {@link graphicFile}.
+   * What gives a file is in {@link downloadHistory}, {@link downloadEvents},
+   * {@link graphicFile} and {@link exportTenant}.
    */
   api<Methods extends GenServiceMethods>(service: GenService<Methods>): Api<GenService<Methods>> {
     return api(async (rpc, request) => {

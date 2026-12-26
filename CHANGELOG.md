@@ -7,6 +7,7 @@
 - `account` says what its roles allow in some folder, in `folderActions`, and a role comes with
   the path of each of its folders.
 - `TryProfile`, in `ProfilesService`: what the steps of a conversion profile make of a value.
+- `exportTenant`: the whole tenant in one file.
 - `ListPlugins` takes the `language` of the texts of the forms.
 - `ServerError.translations`: the explanation of the server in other languages. What
   integrations, points, notifiers and gateways say of a failure has them too.
