@@ -1,14 +1,18 @@
 // What a page of the server does, in a real browser.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fromBinary } from "@bufbuild/protobuf";
 import { build } from "esbuild";
 import { type Browser, chromium, type Page } from "playwright-core";
-import { LoginRequestSchema } from "../../dist/generated/cokuyo/v1/auth_service_pb.js";
+import {
+  ChangePasswordResponseSchema,
+  LoginRequestSchema,
+} from "../../dist/generated/cokuyo/v1/auth_service_pb.js";
 import { ErrorCode } from "../../dist/generated/cokuyo/v1/error_pb.js";
 import { ClientKind, GoodbyeReason } from "../../dist/generated/cokuyo/v1/live_pb.js";
 import type { Following } from "../../dist/index.js";
-import { type Asked, Plant, soon } from "../plant.ts";
+import { type Asked, message, Plant, refusal, soon } from "../plant.ts";
 
 type Cokuyo = typeof import("../../dist/index.js");
 
@@ -142,6 +146,41 @@ test("a page goes on with the session of before, and only with its own", async (
   line.goodbye(GoodbyeReason.REVOKED);
   assert.equal(await soon(write), "WriteUnknownError");
   assert(await plant.isLeftAlone(1_500), "it goes on as somebody else");
+  await page.context().close();
+});
+
+test("a new password does not end what the page follows", async (t) => {
+  const plant = await Plant.start(t);
+  const page = await open(plant);
+  await logIn(page);
+  const following = page.evaluate(async () => {
+    globalThis.line = await client.follow("/temperature");
+  });
+  const [line] = await plant.enter();
+  const [id] = await line.asked("subscribe");
+  line.open(id, [[7, 20]]);
+  await soon(following);
+
+  // The session of before ends, and the page knows it before it has the next one.
+  let isEnded = false;
+  plant.answer = async ({ path, proof }) => {
+    if (path.endsWith("/password")) {
+      isEnded = true;
+      line.goodbye(GoodbyeReason.REVOKED);
+      await sleep(300);
+      const session = { accessToken: "", refreshToken: "", expiresUs: 0n };
+      const [status, headers, body] = message(200, ChangePasswordResponseSchema, { session });
+      const cookie = "__Host-cokuyo=another; Path=/; Secure; HttpOnly; SameSite=Strict";
+      return [status, { ...headers, "set-cookie": cookie }, body];
+    }
+    const isOld = isEnded && proof !== "another";
+    return isOld ? refusal(401, ErrorCode.UNAUTHENTICATED, "it ended") : undefined;
+  };
+  const changed = page.evaluate(() => client.changePassword("correct horse", "battery staple"));
+  const [again, hello] = await plant.enter();
+  assert.equal(hello.accessToken, "");
+  assert.match(again.headers.cookie ?? "", /another/);
+  await soon(changed);
   await page.context().close();
 });
 

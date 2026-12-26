@@ -13,6 +13,7 @@
  *   changed what.
  * - {@link Client.followAlarms} gives the alarms that need attention, and
  *   {@link Client.acknowledge} says that somebody takes care of them.
+ * - {@link Client.api} has the rest: the tree of variables, users, roles and settings.
  *
  * @module
  */
@@ -27,18 +28,26 @@ export type {
   SeenAlarm,
 } from "./alarms.js";
 export type { Login } from "./auth.js";
+export type { Api } from "./calls.js";
 export {
   type Account,
+  type AccountRole,
   type AcknowledgeOptions,
+  apiWithoutLogin,
   type Client,
   type ConnectOptions,
+  type CurrentScreen,
   connect,
   type FollowAlarmsOptions,
   type FollowEveryOptions,
   type FollowOptions,
+  type LinkedProvider,
+  type LoginWays,
   type OutOfServiceOptions,
   type Patience,
+  type Preferences,
   type ShelveOptions,
+  type TenantAction,
   type WriteOptions,
 } from "./client.js";
 export {
@@ -46,6 +55,7 @@ export {
   ClosedError,
   CokuyoError,
   type ErrorCode,
+  type ErrorReason,
   InvalidError,
   NoAnswerError,
   NotConnectedError,

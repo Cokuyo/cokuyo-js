@@ -1,3 +1,4 @@
+import type { GenService, GenServiceMethods } from "@bufbuild/protobuf/codegenv2";
 import {
   type ActiveAlarm,
   type AlarmAction,
@@ -7,10 +8,12 @@ import {
   type SeenAlarm,
 } from "./alarms.js";
 import { Auth, type Login } from "./auth.js";
+import { type Api, api } from "./calls.js";
 import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors.js";
 import type {
   AlarmPriority,
   DownloadEventsOptions,
+  EventAuthor,
   EventJournal,
   EventPagesOptions,
   EventsOptions,
@@ -19,6 +22,15 @@ import type {
 } from "./events.js";
 import * as events from "./events.js";
 import { Following, FollowingAlarms, FollowingEvery } from "./following.js";
+import { Theme } from "./generated/cokuyo/v1/account_pb.js";
+import {
+  AuthService,
+  type GetCurrentAccountResponse,
+  type LoginWays as WireLoginWays,
+  type CurrentScreen as WireScreen,
+} from "./generated/cokuyo/v1/auth_service_pb.js";
+import { GraphicsService } from "./generated/cokuyo/v1/graphic_service_pb.js";
+import { BuiltInRole, TenantAction as WireTenantAction } from "./generated/cokuyo/v1/role_pb.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
 import * as history from "./history.js";
 import { Alarms } from "./live/alarms.js";
@@ -126,6 +138,85 @@ export interface Account {
   readonly tenantName: string;
   /** Whether the password must be changed before anything else. */
   readonly mustChangePassword: boolean;
+  /**
+   * Whether a second factor must be added before anything else, with the calls of
+   * `AuthService`, in `cokuyo/api`.
+   */
+  readonly mustAddSecondFactor: boolean;
+  /** What a person logs in with. `undefined` for a program. */
+  readonly email: string | undefined;
+  readonly roles: readonly AccountRole[];
+  /**
+   * What its roles allow on the tenant as a whole, for a program that hides the rest. The
+   * server checks every request anyway.
+   */
+  readonly actions: readonly TenantAction[];
+  /** How a person logs in. `undefined` for a program. */
+  readonly loginWays: LoginWays | undefined;
+  /** How a person wants to see Cokuyo. */
+  readonly preferences: Preferences;
+  /** The fewest characters that a new password needs. */
+  readonly passwordLength: number;
+  /** The control room screen where it is. `undefined` anywhere else. */
+  readonly screen: CurrentScreen | undefined;
+}
+
+/**
+ * A browser that an administrator registered as a control room screen. It shows the plant
+ * without anybody logged in, and the operators take it with their PIN.
+ */
+export interface CurrentScreen {
+  readonly id: number;
+  readonly name: string;
+  /**
+   * When the operator who took it leaves it, unless they go on. `undefined` when nobody took
+   * it, and then the account is that of the screen, which only views.
+   */
+  readonly endsAt: Date | undefined;
+}
+
+/** How a person proves who they are. */
+export interface LoginWays {
+  readonly hasPassword: boolean;
+  /** Whether the password also needs a code of their authenticator app. */
+  readonly hasSecondFactor: boolean;
+  /** Whether they have a PIN, with which they take the control room screens. */
+  readonly hasPin: boolean;
+  /** How many of the codes for when they lose the app were not used. */
+  readonly recoveryCodesLeft: number;
+  /** Their accounts of other providers, such as Google. */
+  readonly providers: readonly LinkedProvider[];
+}
+
+/** An account of a provider with which a person logs in. */
+export interface LinkedProvider {
+  /** The id of the provider. */
+  readonly id: number;
+  /** The email that it has there, which may be another. `undefined` when it gave none. */
+  readonly email: string | undefined;
+}
+
+/**
+ * A role of an account: one of Cokuyo, such as `"TENANT_ADMINISTRATOR"`, or the name of one
+ * that an administrator created.
+ */
+export type AccountRole = { readonly builtIn: string } | { readonly name: string };
+
+/**
+ * Something that a role may allow on the tenant as a whole: to change the views, the
+ * accounts and their roles, the gateways of the plants, or the settings of the tenant, and to
+ * read the audit trail.
+ */
+export type TenantAction = "views" | "accounts" | "gateways" | "tenant" | "audit";
+
+/**
+ * How a person wants to see Cokuyo, in any browser where they log in. What is left out is
+ * that of the browser.
+ */
+export interface Preferences {
+  /** Such as `"es"` or `"es-MX"`. */
+  readonly language?: string;
+  readonly theme?: "light" | "dark";
 }
 
 /**
@@ -140,6 +231,28 @@ export interface Account {
 export async function connect(address: string, login: Login, options: ConnectOptions = {}): Promise<Client> {
   const auth = await Auth.logIn(new Http(serverUrl(address)), login);
   return new Client(auth, options);
+}
+
+/**
+ * What a server does for whoever is not logged in, such as what the page to log in needs:
+ *
+ * ```js
+ * import { AuthService } from "cokuyo/api";
+ *
+ * const { providers } = await apiWithoutLogin(location.origin, AuthService).getLoginOptions({});
+ * ```
+ *
+ * Every other call is refused. In a browser, those that log somebody in leave the session in
+ * its cookie, and {@link connect} goes on with `"session"`.
+ *
+ * @throws {InvalidError} When the address is not one.
+ */
+export function apiWithoutLogin<Methods extends GenServiceMethods>(
+  address: string,
+  service: GenService<Methods>,
+): Api<GenService<Methods>> {
+  const http = new Http(serverUrl(address));
+  return api(async (rpc, request) => (await http.send(rpc, request)).answer, service);
 }
 
 /** An account at work in a server. It comes from {@link connect}. */
@@ -504,6 +617,17 @@ export class Client {
   }
 
   /**
+   * The accounts and the integrations whose events can be looked for, by their name, with
+   * only their kind, their id and their name. It needs the permission `Audit`.
+   *
+   * @throws {CokuyoError} When they could not be read.
+   */
+  async eventAuthors(): Promise<EventAuthor[]> {
+    this.#checkOpen();
+    return events.authors(this.#auth);
+  }
+
+  /**
    * Checks that nobody changed or took out an entry of a journal of events, such as the
    * audit trail.
    *
@@ -518,6 +642,36 @@ export class Client {
     return events.verify(this.#auth, journal, since);
   }
 
+  /**
+   * The file of an image or a symbol of the tenant, by its id, as the server keeps it. The
+   * rest of what can be done with them is in `GraphicsService`, of `cokuyo/api`.
+   *
+   * A page of the same server can also show an image with its address,
+   * `/api/v1/graphics/{id}/file`, when its person is logged in with a cookie.
+   *
+   * @throws {CokuyoError} When it could not be read.
+   */
+  async graphicFile(id: bigint): Promise<Uint8Array<ArrayBuffer>> {
+    this.#checkOpen();
+    const file = await this.#auth.download(GraphicsService.method.getGraphicFile, { id });
+    return new Uint8Array(await new Response(file).arrayBuffer());
+  }
+
+  /**
+   * The calls of a service of `cokuyo/api`, which has the rest of what a server does: the
+   * tree of variables, users, roles, integrations, plant gateways and settings.
+   *
+   * Each one is sent once. If the connection fails, what was asked may be done or not.
+   * What gives a file is in {@link downloadHistory}, {@link downloadEvents} and
+   * {@link graphicFile}.
+   */
+  api<Methods extends GenServiceMethods>(service: GenService<Methods>): Api<GenService<Methods>> {
+    return api(async (rpc, request) => {
+      this.#checkOpen();
+      return this.#auth.ask(rpc, request);
+    }, service);
+  }
+
   /** How the live connection is, which programs show. They do not need it to work. */
   get connection(): Connection {
     return this.#live.connection;
@@ -526,8 +680,20 @@ export class Client {
   /** Who is logged in. */
   async account(): Promise<Account> {
     this.#checkOpen();
-    const { account, name, tenantName, mustChangePassword } = await this.#auth.account();
-    return { id: safe(account), name, tenantName, mustChangePassword };
+    return readAccount(await this.#auth.account());
+  }
+
+  /**
+   * Changes how the person who is logged in wants to see Cokuyo. What is left out is
+   * that of the browser from now on.
+   */
+  async changePreferences({ language, theme }: Preferences): Promise<void> {
+    this.#checkOpen();
+    const preferences = {
+      ...(language === undefined ? {} : { language }),
+      theme: theme === undefined ? Theme.UNSPECIFIED : writeTheme(theme),
+    };
+    await this.#auth.ask(AuthService.method.changePreferences, { preferences });
   }
 
   /**
@@ -563,6 +729,66 @@ export class Client {
       throw new ClosedError();
     }
   }
+}
+
+const TENANT_ACTIONS: ReadonlyMap<WireTenantAction, TenantAction> = new Map([
+  [WireTenantAction.VIEWS, "views"],
+  [WireTenantAction.ACCOUNTS, "accounts"],
+  [WireTenantAction.GATEWAYS, "gateways"],
+  [WireTenantAction.TENANT, "tenant"],
+  [WireTenantAction.AUDIT, "audit"],
+]);
+
+function readAccount(wire: GetCurrentAccountResponse): Account {
+  const { account, name, tenantName, mustChangePassword, email, passwordLength } = wire;
+  const { language, theme } = wire.preferences ?? {};
+  const roles = wire.roles.flatMap(({ role }): AccountRole[] => {
+    switch (role.case) {
+      case "builtIn":
+        return [{ builtIn: BuiltInRole[role.value] ?? String(role.value) }];
+      case "custom":
+        return [{ name: role.value }];
+      default:
+        return [];
+    }
+  });
+  return {
+    id: safe(account),
+    name,
+    tenantName,
+    mustChangePassword,
+    mustAddSecondFactor: wire.mustAddSecondFactor,
+    email,
+    roles,
+    actions: (wire.permissions?.tenant ?? []).flatMap((action) => TENANT_ACTIONS.get(action) ?? []),
+    loginWays: wire.loginWays && readLoginWays(wire.loginWays),
+    preferences: {
+      ...(language === undefined ? {} : { language }),
+      ...(theme === Theme.LIGHT ? { theme: "light" } : {}),
+      ...(theme === Theme.DARK ? { theme: "dark" } : {}),
+    },
+    passwordLength,
+    screen: wire.screen && readScreen(wire.screen),
+  };
+}
+
+function readScreen({ id, name, endsUs }: WireScreen): CurrentScreen {
+  const endsAt = endsUs === undefined ? undefined : new Date(Number(endsUs / 1000n));
+  return { id: safe(id), name, endsAt };
+}
+
+function readLoginWays(ways: WireLoginWays): LoginWays {
+  const { hasPassword, hasSecondFactor, hasPin, recoveryCodesLeft } = ways;
+  const providers = ways.providers.map(({ id, email }) => ({ id: safe(id), email: email || undefined }));
+  return { hasPassword, hasSecondFactor, hasPin, recoveryCodesLeft, providers };
+}
+
+function writeTheme(theme: "light" | "dark"): Theme {
+  const known = { light: Theme.LIGHT, dark: Theme.DARK }[theme];
+  if (known === undefined) {
+    throw new InvalidError(`a theme is "light" or "dark", not ${JSON.stringify(theme)}`);
+  }
+  return known;
 }
 
 /** Following nothing would wait for ever. */

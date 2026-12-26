@@ -19,11 +19,15 @@ const MARGIN = 60_000;
  *
  * - `{ token }`, of a service account, as programs do.
  * - `{ email, password }`, of a person. In a browser, the session is then in a
- *   cookie that no code can read, and the pages of the server share it.
+ *   cookie that no code can read, and the pages of the server share it. When the server
+ *   refuses it with the reason `"SECOND_FACTOR_NEEDED"`, it also needs the `code` that their
+ *   authenticator app shows now, or one of their recovery codes.
  * - `"session"`, only in a browser: with that cookie, which an earlier login left.
  */
 export type Login =
-  { readonly token: string } | { readonly email: string; readonly password: string } | "session";
+  | { readonly token: string }
+  | { readonly email: string; readonly password: string; readonly code?: string }
+  | "session";
 
 /** What proves who asks. */
 export interface Token {
@@ -45,6 +49,13 @@ export class Auth {
   #refreshToken = "";
   /** The next token, while it is asked for, so that it is asked for only once. */
   #next: Promise<Token> | undefined;
+  /**
+   * A change of the password, which ends the session and gives another one. What is asked
+   * meanwhile waits for it.
+   */
+  #changing: Promise<void> | undefined;
+  /** How many times the password was changed. */
+  #changes = 0;
   /** Whose the cookie was at the beginning. */
   #owner: GetCurrentAccountResponse | undefined;
 
@@ -63,8 +74,9 @@ export class Auth {
   static async logIn(http: Http, login: Login): Promise<Auth> {
     const auth = new Auth(http, login);
     if (login !== "session" && "email" in login) {
-      const { email, password } = login;
-      const { answer, serverTime } = await http.send(AUTH.login, { email, password, client: auth.kind });
+      const { email, password, code = "" } = login;
+      const request = { email, password, code, client: auth.kind };
+      const { answer, serverTime } = await http.send(AUTH.login, request);
       auth.#keep(answer.session, serverTime);
       if (!auth.#hasCookie) {
         return auth;
@@ -80,6 +92,7 @@ export class Auth {
 
   /** A token that is good, which is another one when the server refused `refused`. */
   async token(refused?: Token): Promise<Token> {
+    await this.#changing?.catch(() => undefined);
     if (this.#hasCookie) {
       await this.#checkOwner();
       return COOKIE;
@@ -166,16 +179,21 @@ export class Auth {
   }
 
   async changePassword(oldPassword: string, password: string): Promise<void> {
-    await this.#asWhoeverIsLoggedIn(async (token) => {
-      const { answer, serverTime } = await this.http.send(
-        AUTH.changePassword,
-        { oldPassword, password },
-        token,
-      );
-      // One that was being asked for is of a session that has just ended.
-      await this.#next?.catch(() => undefined);
-      this.#keep(answer.session, serverTime);
+    await this.#asWhoeverIsLoggedIn((token) => {
+      this.#changing = this.#changePassword(oldPassword, password, token).finally(() => {
+        this.#changing = undefined;
+      });
+      return this.#changing;
     });
+  }
+
+  async #changePassword(old: string, password: string, token: string | undefined): Promise<void> {
+    const request = { oldPassword: old, password };
+    const { answer, serverTime } = await this.http.send(AUTH.changePassword, request, token);
+    // One that was being asked for is of a session that has just ended.
+    await this.#next?.catch(() => undefined);
+    this.#keep(answer.session, serverTime);
+    this.#changes += 1;
   }
 
   /** Logs out, also when the session had already ended. */
@@ -190,6 +208,7 @@ export class Auth {
   }
 
   async #asWhoeverIsLoggedIn<T>(ask: (token: string | undefined) => Promise<T>): Promise<T> {
+    const changes = this.#changes;
     const token = this.#hasCookie ? COOKIE : await this.token();
     try {
       return await ask(token.secret);
@@ -197,7 +216,8 @@ export class Auth {
       if (!isOfTheToken(error)) {
         throw error;
       }
-      if (this.#hasCookie) {
+      await this.#changing?.catch(() => undefined);
+      if (this.#hasCookie && this.#changes === changes) {
         throw new SessionEndedError(error);
       }
       // It was not done, so it may be asked again.

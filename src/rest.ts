@@ -1,15 +1,15 @@
 import {
   create,
-  type DescField,
   type DescMessage,
   type DescMethodUnary,
   fromBinary,
   getOption,
+  type Message,
   type MessageInitShape,
   type MessageShape,
   toBinary,
 } from "@bufbuild/protobuf";
-import { reflect } from "@bufbuild/protobuf/reflect";
+import { type ReflectMessage, reflect } from "@bufbuild/protobuf/reflect";
 import {
   explain,
   InvalidError,
@@ -22,6 +22,9 @@ import { ErrorSchema } from "./generated/cokuyo/v1/error_pb.js";
 import { http } from "./generated/google/api/annotations_pb.js";
 
 const PROTOBUF = "application/x-protobuf";
+const YAML = "application/yaml";
+/** Such as the `{id}` of `/api/v1/users/{id}`. */
+const IN_PATH = /\{(\w+)\}/g;
 
 /** How long to wait for an answer, in milliseconds. */
 const PATIENCE = 30_000;
@@ -41,8 +44,8 @@ export class Http {
   }
 
   /**
-   * Sends a request, which goes in the query or, when it changes something, in the
-   * body. Without a token, a browser sends its session cookie by itself.
+   * Sends a request, which goes in the path and the query or, when it changes something,
+   * in the body. Without a token, a browser sends its session cookie by itself.
    */
   async send<I extends DescMessage, O extends DescMessage>(
     rpc: DescMethodUnary<I, O>,
@@ -51,12 +54,9 @@ export class Http {
   ): Promise<Answered<MessageShape<O>>> {
     const response = await this.#start(rpc, request, token, AbortSignal.timeout(PATIENCE));
     const body = await this.#connected(async () => new Uint8Array(await response.arrayBuffer()));
-    if (!isMessage(response)) {
-      throw notMessage(response);
-    }
     const date = Date.parse(response.headers.get("date") ?? "");
     return {
-      answer: read(rpc.output, body),
+      answer: readAnswer(rpc, response, body),
       serverTime: Number.isNaN(date) ? Date.now() : date,
     };
   }
@@ -101,7 +101,8 @@ export class Http {
     token: string | undefined,
     signal: AbortSignal,
   ): Promise<Response> {
-    const { case: method, value: path } = getOption(rpc, http).pattern;
+    const { pattern, body: inBody } = getOption(rpc, http);
+    const { case: method, value: path } = pattern;
     if (typeof path !== "string" || method === undefined) {
       throw new InvalidError(`${rpc.name} has no address`);
     }
@@ -116,13 +117,19 @@ export class Http {
       redirect: "manual",
       signal,
     };
-    const url = new URL(path, this.server);
     const message = create(rpc.input, request);
-    if (method === "get") {
-      putInQuery(url.searchParams, rpc.input, message);
-    } else {
+    const inPath = [...path.matchAll(IN_PATH)].map(([, name]) => name);
+    const parameters = new Parameters(rpc.input, message, (name) => inBody !== "*" || inPath.includes(name));
+    const url = new URL(parameters.putInPath(path), this.server);
+    if (inBody === "*") {
       headers["content-type"] = PROTOBUF;
       init.body = toBinary(rpc.input, message) as Uint8Array<ArrayBuffer>;
+    } else {
+      if (inBody !== "") {
+        headers["content-type"] = YAML;
+        init.body = parameters.take(inBody);
+      }
+      parameters.putInQuery(url.searchParams);
     }
     const response = await this.#connected(() => fetch(url, init));
     if (response.ok) {
@@ -147,6 +154,23 @@ export class Http {
   }
 }
 
+function readAnswer<O extends DescMessage>(
+  rpc: DescMethodUnary<DescMessage, O>,
+  response: Response,
+  body: Uint8Array,
+): MessageShape<O> {
+  if (isMessage(response)) {
+    return read(rpc.output, body);
+  }
+  const field = rpc.output.fields.find(({ name }) => name === getOption(rpc, http).responseBody);
+  if (!field || !response.headers.get("content-type")?.startsWith(YAML)) {
+    throw notMessage(response);
+  }
+  const answer = create(rpc.output);
+  reflect(rpc.output, answer).set(field, new TextDecoder().decode(body));
+  return answer;
+}
+
 function isMessage(response: Response): boolean {
   return response.headers.get("content-type")?.startsWith(PROTOBUF) ?? false;
 }
@@ -155,29 +179,60 @@ function notMessage(response: Response): NotUnderstoodError {
   return new NotUnderstoodError(`HTTP ${response.status}, without a message of Cokuyo`);
 }
 
-/** Puts a request in the query, each field with its name. */
-function putInQuery<I extends DescMessage>(
-  query: URLSearchParams,
-  schema: I,
-  message: MessageShape<I>,
-): void {
-  const reflected = reflect(schema, message);
-  const put = (field: DescField, value: unknown) => {
-    const name = field.enum?.value[Number(value)]?.name;
-    query.append(field.name, name ?? String(value));
-  };
-  for (const field of reflected.fields) {
-    if (!reflected.isSet(field)) {
-      continue;
-    }
-    if (field.fieldKind === "list" && field.listKind !== "message") {
-      for (const one of reflected.get(field)) {
-        put(field, one);
+/** The fields of a request that do not go in its body, each with its name. */
+class Parameters {
+  readonly #all: [name: string, value: string][] = [];
+
+  constructor(schema: DescMessage, message: Message, isOne: (name: string) => boolean) {
+    this.#add(reflect(schema, message), "", isOne);
+  }
+
+  /** One inside another has a dot, such as `folder.path`. */
+  #add(message: ReflectMessage, before: string, isOne: (name: string) => boolean): void {
+    for (const field of message.fields) {
+      const name = `${before}${field.name}`;
+      if (!message.isSet(field) || !isOne(name)) {
+        continue;
       }
-    } else if (field.fieldKind === "scalar" || field.fieldKind === "enum") {
-      put(field, reflected.get(field));
-    } else {
-      throw new InvalidError(`${field.name} cannot go in a query`);
+      const put = (value: unknown) => {
+        const named = field.enum?.value[Number(value)]?.name;
+        this.#all.push([name, named ?? String(value)]);
+      };
+      if (field.fieldKind === "message") {
+        this.#add(message.get(field), `${name}.`, isOne);
+      } else if (field.fieldKind === "list" && field.listKind !== "message") {
+        for (const one of message.get(field)) {
+          put(one);
+        }
+      } else if (field.fieldKind === "scalar" || field.fieldKind === "enum") {
+        put(message.get(field));
+      } else {
+        throw new InvalidError(`${name} cannot go in a query`);
+      }
+    }
+  }
+
+  /** The value of a field, which goes nowhere else. */
+  take(name: string): string {
+    const position = this.#all.findIndex(([one]) => one === name);
+    return position < 0 ? "" : (this.#all.splice(position, 1)[0]?.[1] ?? "");
+  }
+
+  /** The address of a request, such as that of `/api/v1/users/{id}`. */
+  putInPath(path: string): string {
+    return path.replace(IN_PATH, (_, name: string) => {
+      const value = this.take(name);
+      // Those with dots would be another path.
+      if (["", ".", ".."].includes(value)) {
+        throw new InvalidError(`${name} cannot be ${JSON.stringify(value)}`);
+      }
+      return encodeURIComponent(value);
+    });
+  }
+
+  putInQuery(query: URLSearchParams): void {
+    for (const [name, value] of this.#all) {
+      query.append(name, value);
     }
   }
 }

@@ -188,3 +188,14 @@ test("what cannot be asked is not asked", async (t) => {
   await assert.rejects(client.downloadHistory("/a", { from: "2026-12-01", format }), InvalidError);
   assert.equal(asked(plant).length, 0);
 });
+
+test("the file of an image comes whole", async (t) => {
+  const plant = await Plant.start(t);
+  const client = await plant.client();
+  plant.answer = () => [200, { "content-type": "image/svg+xml" }, Readable.from(["<svg", "/>"])];
+  const image = await soon(client.graphicFile(7n));
+  assert.equal(new TextDecoder().decode(image), "<svg/>");
+  assert.equal(plant.requests.at(-1)?.path, "/api/v1/graphics/7/file");
+  plant.answer = () => refusal(404, ErrorCode.NOT_FOUND, "no");
+  await assert.rejects(soon(client.graphicFile(8n)), ServerError);
+});

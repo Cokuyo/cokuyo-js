@@ -11,6 +11,8 @@ scripts/generate.js  writes src/generated from them, at each build
 src/index.ts         what programs may use
 src/client.ts        connect and Client
 src/auth.ts          logging in and sessions, with a token or with the cookie of a browser
+src/api.ts           `cokuyo/api`: every service and message of the protocol
+src/calls.ts         the calls of a service
 src/rest.ts          the request channel; its paths come from the definitions
 src/values.ts        values and news, and how they are on the wire
 src/history.ts       the past values, and their download

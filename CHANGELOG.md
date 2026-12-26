@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.6.0
+
+- `connect` takes the `code` of the second factor of a person, when the server asks for one.
+- `apiWithoutLogin`: the calls for whoever is not logged in, such as those of an invitation, of
+  a forgotten password and of the login with another provider.
+- `account` says how a person logs in, in `loginWays`, and whether they must add a second factor.
+- `ProvidersService`, in `cokuyo/api`: the providers of single sign-on of a tenant.
+- `ScreensService`, in `cokuyo/api`: the control room screens. `account` says in `screen` whether
+  a browser is one, and until when its operator has it.
+- `plant.api` and `cokuyo/api`: the rest of what a server does, such as finding, editing and
+  importing variables, users, roles, integrations and settings. A folder and a variable say what
+  the account may do there, in `actions`.
+- `ViewsService`, in `cokuyo/api`: the views that the operators see, which of them use a
+  variable, and the first one of each role.
+- `GraphicsService`, in `cokuyo/api`: the images and the symbols that a tenant gives to its
+  views. `plant.graphicFile` gives the file of one.
+- `BackupsService`, in `cokuyo/api`: the copies of a server, and a whole tenant in one file.
+- `isStill` of a view, for one where nothing moves.
+- `Init`, in `cokuyo/api`, is the type of what a request may be written as.
+- `account` also gives the email, the roles, what they allow on the tenant, the preferences
+  and how long a new password must be. `changePreferences` chooses the language and the theme.
+- The alarms and their events have what an automatic message says, in `automatic`, to write it
+  in another language. An alarm says what the account may do with it, in `actions`, and
+  `FollowingAlarms.longestShelving` for how long it can be shelved.
+- `eventAuthors`: the accounts and the integrations whose events can be looked for.
+- `ServerError.reason` and `details` say what exactly is wrong, for a program that explains
+  it in another language.
+- Fixed: a page that followed something while its person changed their password could lose
+  the session.
+
 ## 0.5.0
 
 - `followAlarms`: the alarms of a folder that need attention, kept up to date.

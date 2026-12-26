@@ -6,6 +6,8 @@ import type {
   ActOnAlarmsResponse,
   ActiveAlarm as WireAlarm,
 } from "./generated/cokuyo/v1/active_alarms_pb.js";
+import type { AutomaticMessage } from "./generated/cokuyo/v1/alarm_pb.js";
+import type { FolderAction } from "./generated/cokuyo/v1/role_pb.js";
 import { date } from "./history.js";
 import { MAX_ITEMS } from "./live/names.js";
 import { readValue, safe, type Value } from "./values.js";
@@ -25,6 +27,11 @@ export interface ActiveAlarm {
   readonly priority: AlarmPriority | undefined;
   /** What operators read. */
   readonly message: string;
+  /**
+   * What `message` says, when the server built it, for a program that writes it in another
+   * language. `undefined` when somebody wrote it.
+   */
+  readonly automatic: AutomaticMessage | undefined;
   /** What the operator should do. */
   readonly response: string | undefined;
   /**
@@ -36,6 +43,11 @@ export interface ActiveAlarm {
   readonly shelved: AlarmShelving | undefined;
   /** Why it is turned off. */
   readonly outOfService: AlarmOutOfService | undefined;
+  /**
+   * What the account may do with it, with the `FolderAction` of `cokuyo/api`: `ACKNOWLEDGE`,
+   * `SHELVE`, or `EDIT_ALARMS` to take it out of service.
+   */
+  readonly actions: readonly FolderAction[];
 }
 
 /** One time that an alarm became active. */
@@ -108,6 +120,7 @@ export function readAlarm(wire: WireAlarm): ActiveAlarm {
     path: wire.path,
     priority: priorityName(wire.priority),
     message: wire.message,
+    automatic: wire.automatic,
     response: wire.response || undefined,
     activation: activation && {
       seq: safe(activation.seq),
@@ -125,6 +138,7 @@ export function readAlarm(wire: WireAlarm): ActiveAlarm {
       reason: shelved.reason,
     },
     outOfService: outOfService && { by: eventAuthor(outOfService.by), reason: outOfService.reason },
+    actions: wire.actions,
   };
 }
 

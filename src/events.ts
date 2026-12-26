@@ -1,7 +1,7 @@
 import type { MessageInitShape, MessageShape } from "@bufbuild/protobuf";
 import type { Auth } from "./auth.js";
 import { type ErrorCode, InvalidError } from "./errors.js";
-import { AlarmPriority as WirePriority } from "./generated/cokuyo/v1/alarm_pb.js";
+import { type AutomaticMessage, AlarmPriority as WirePriority } from "./generated/cokuyo/v1/alarm_pb.js";
 import { ErrorCode as WireErrorCode } from "./generated/cokuyo/v1/error_pb.js";
 import {
   EventAuthorKind,
@@ -111,6 +111,11 @@ export interface PlantEvent {
   readonly priority: AlarmPriority | undefined;
   /** What people read of the alarm. */
   readonly message: string | undefined;
+  /**
+   * What `message` says, when the server built it. `undefined` when somebody wrote it, and
+   * in the events that an older server stored.
+   */
+  readonly automatic: AutomaticMessage | undefined;
   /** What it is about, when it is not in the tree, such as an integration. */
   readonly object: EventObject | undefined;
   /**
@@ -277,6 +282,11 @@ export async function download(
   return auth.download(EVENTS.exportEvents, { ...asked(options), format });
 }
 
+export async function authors(auth: Auth): Promise<EventAuthor[]> {
+  const { authors } = await auth.ask(EVENTS.listEventAuthors, {});
+  return authors.map(eventAuthor);
+}
+
 export async function verify(auth: Auth, journal: EventJournal, since: string): Promise<Verified> {
   const wireJournal: WireJournal = named(WireJournal, "journal", journal);
   let after = since;
@@ -353,6 +363,7 @@ function event(wire: WireEvent): PlantEvent {
     alarm: id(wire.alarm),
     priority: priorityName(wire.priority),
     message: wire.message || undefined,
+    automatic: wire.automatic,
     object: object && { kind: object.kind, id: id(object.id), name: object.name },
     before: json(wire.before),
     after: json(wire.after),
