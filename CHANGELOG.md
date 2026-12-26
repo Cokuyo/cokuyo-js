@@ -3,7 +3,9 @@
 ## 0.6.0
 
 - `plant.api` and `cokuyo/api`: the rest of what a server does, such as finding, editing and
-  importing variables, users, roles, integrations and settings.
+  importing variables, users, roles, integrations and settings. A folder and a variable say what
+  the account may do there, in `actions`.
+- `Init`, in `cokuyo/api`, is the type of what a request may be written as.
 - `account` also gives the email, the roles, the preferences and how long a new password
   must be. `changePreferences` chooses the language and the theme.
 - `ServerError.reason` and `details` say what exactly is wrong, for a program that explains

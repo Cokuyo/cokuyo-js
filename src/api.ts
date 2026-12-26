@@ -22,5 +22,10 @@
  * @module
  */
 
+/**
+ * What a request or a part of it may be written as, such as
+ * `Init<typeof AlarmDefinitionSchema>`. What is left out has its usual value.
+ */
+export type { MessageInitShape as Init } from "@bufbuild/protobuf";
 export type { Api } from "./calls.js";
 export * from "./generated/api.js";
