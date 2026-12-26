@@ -5,9 +5,11 @@
 - `plant.api` and `cokuyo/api`: the rest of what a server does, such as finding, editing and
   importing variables, users, roles, integrations and settings. A folder and a variable say what
   the account may do there, in `actions`.
+- `ViewsService`, in `cokuyo/api`: the views that the operators see, which of them use a
+  variable, and the first one of each role.
 - `Init`, in `cokuyo/api`, is the type of what a request may be written as.
-- `account` also gives the email, the roles, the preferences and how long a new password
-  must be. `changePreferences` chooses the language and the theme.
+- `account` also gives the email, the roles, what they allow on the tenant, the preferences
+  and how long a new password must be. `changePreferences` chooses the language and the theme.
 - The alarms and their events have what an automatic message says, in `automatic`, to write it
   in another language. An alarm says what the account may do with it, in `actions`, and
   `FollowingAlarms.longestShelving` for how long it can be shelved.

@@ -30,6 +30,7 @@ test("a token that is refused is changed for another once", async (t) => {
     mustChangePassword: false,
     email: undefined,
     roles: [],
+    actions: [],
     preferences: {},
     passwordLength: 0,
   });

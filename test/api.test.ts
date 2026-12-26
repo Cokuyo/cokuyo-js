@@ -14,15 +14,18 @@ import {
   ErrorSchema,
   FindVariablesResponseSchema,
   GetCurrentAccountResponseSchema,
+  GetViewResponseSchema,
   ImportNamespaceResponseSchema,
   NamespaceService,
   RolesService,
+  TenantAction,
   Theme,
   UpdateUserRequestSchema,
   UpdateUserResponseSchema,
   UsersService,
   VariableOrder,
   VariableState,
+  ViewsService,
 } from "../dist/api.js";
 import { ClosedError, InvalidError, NotUnderstoodError, ServerError } from "../dist/index.js";
 import { type Asked, message, Plant, soon } from "./plant.ts";
@@ -59,6 +62,17 @@ test("a request goes in the query, with what is inside another message", async (
     ],
   );
   assert.equal(headers.authorization, "Bearer access-1");
+});
+
+test("what goes in the path is not in the query, even in a read", async (t) => {
+  const plant = await Plant.start(t);
+  const client = await plant.client();
+  plant.answer = () => message(200, GetViewResponseSchema, { linked: [{ id: 9n, name: "B" }] });
+  const views = client.api(ViewsService);
+  const { view, linked } = await soon(views.getView({ id: 7n, knownRevision: 12n }));
+  assert.equal(view, undefined, "it is still the same");
+  assert.equal(linked[0]?.name, "B");
+  assert.equal(last(plant).path, "/api/v1/views/7?known_revision=12");
 });
 
 test("an id goes in the path, and the rest in the body", async (t) => {
@@ -135,6 +149,7 @@ test("a person chooses how to see it", async (t) => {
         { role: { case: "builtIn", value: BuiltInRole.OPERATOR } },
         { role: { case: "custom", value: "Night shift" } },
       ],
+      permissions: { tenant: [TenantAction.VIEWS, TenantAction.AUDIT, 99 as TenantAction] },
       preferences: { language: "es", theme: Theme.DARK },
       passwordLength: 12,
     });
@@ -145,6 +160,7 @@ test("a person chooses how to see it", async (t) => {
     mustChangePassword: false,
     email: "ana@example.com",
     roles: [{ builtIn: "OPERATOR" }, { name: "Night shift" }],
+    actions: ["views", "audit"],
     preferences: { language: "es", theme: "dark" },
     passwordLength: 12,
   });

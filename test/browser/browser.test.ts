@@ -5,7 +5,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fromBinary } from "@bufbuild/protobuf";
 import { build } from "esbuild";
 import { type Browser, chromium, type Page } from "playwright-core";
-import { ChangePasswordResponseSchema, LoginRequestSchema } from "../../dist/generated/cokuyo/v1/auth_service_pb.js";
+import {
+  ChangePasswordResponseSchema,
+  LoginRequestSchema,
+} from "../../dist/generated/cokuyo/v1/auth_service_pb.js";
 import { ErrorCode } from "../../dist/generated/cokuyo/v1/error_pb.js";
 import { ClientKind, GoodbyeReason } from "../../dist/generated/cokuyo/v1/live_pb.js";
 import type { Following } from "../../dist/index.js";

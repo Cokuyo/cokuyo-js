@@ -23,7 +23,7 @@ import * as events from "./events.js";
 import { Following, FollowingAlarms, FollowingEvery } from "./following.js";
 import { Theme } from "./generated/cokuyo/v1/account_pb.js";
 import { AuthService, type GetCurrentAccountResponse } from "./generated/cokuyo/v1/auth_service_pb.js";
-import { BuiltInRole } from "./generated/cokuyo/v1/role_pb.js";
+import { BuiltInRole, TenantAction as WireTenantAction } from "./generated/cokuyo/v1/role_pb.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
 import * as history from "./history.js";
 import { Alarms } from "./live/alarms.js";
@@ -134,6 +134,11 @@ export interface Account {
   /** What a person logs in with. `undefined` for a program. */
   readonly email: string | undefined;
   readonly roles: readonly AccountRole[];
+  /**
+   * What its roles allow on the tenant as a whole, for a program that hides the rest. The
+   * server checks every request anyway.
+   */
+  readonly actions: readonly TenantAction[];
   /** How a person wants to see Cokuyo. */
   readonly preferences: Preferences;
   /** The fewest characters that a new password needs. */
@@ -145,6 +150,13 @@ export interface Account {
  * that an administrator created.
  */
 export type AccountRole = { readonly builtIn: string } | { readonly name: string };
+
+/**
+ * Something that a role may allow on the tenant as a whole: to change the views, the
+ * accounts and their roles, the gateways of the plants, or the settings of the tenant, and to
+ * read the audit trail.
+ */
+export type TenantAction = "views" | "accounts" | "gateways" | "tenant" | "audit";
 
 /**
  * How a person wants to see Cokuyo, in any browser where they log in. What is left out is
@@ -619,6 +631,14 @@ export class Client {
   }
 }
 
+const TENANT_ACTIONS: ReadonlyMap<WireTenantAction, TenantAction> = new Map([
+  [WireTenantAction.VIEWS, "views"],
+  [WireTenantAction.ACCOUNTS, "accounts"],
+  [WireTenantAction.GATEWAYS, "gateways"],
+  [WireTenantAction.TENANT, "tenant"],
+  [WireTenantAction.AUDIT, "audit"],
+]);
+
 function readAccount(wire: GetCurrentAccountResponse): Account {
   const { account, name, tenantName, mustChangePassword, email, passwordLength } = wire;
   const { language, theme } = wire.preferences ?? {};
@@ -639,6 +659,7 @@ function readAccount(wire: GetCurrentAccountResponse): Account {
     mustChangePassword,
     email,
     roles,
+    actions: (wire.permissions?.tenant ?? []).flatMap((action) => TENANT_ACTIONS.get(action) ?? []),
     preferences: {
       ...(language === undefined ? {} : { language }),
       ...(theme === Theme.LIGHT ? { theme: "light" } : {}),

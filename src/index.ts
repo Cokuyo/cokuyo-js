@@ -43,6 +43,7 @@ export {
   type Patience,
   type Preferences,
   type ShelveOptions,
+  type TenantAction,
   type WriteOptions,
 } from "./client.js";
 export {
