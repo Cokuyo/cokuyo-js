@@ -22,7 +22,11 @@ import type {
 import * as events from "./events.js";
 import { Following, FollowingAlarms, FollowingEvery } from "./following.js";
 import { Theme } from "./generated/cokuyo/v1/account_pb.js";
-import { AuthService, type GetCurrentAccountResponse } from "./generated/cokuyo/v1/auth_service_pb.js";
+import {
+  AuthService,
+  type GetCurrentAccountResponse,
+  type LoginWays as WireLoginWays,
+} from "./generated/cokuyo/v1/auth_service_pb.js";
 import { GraphicsService } from "./generated/cokuyo/v1/graphic_service_pb.js";
 import { BuiltInRole, TenantAction as WireTenantAction } from "./generated/cokuyo/v1/role_pb.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
@@ -132,6 +136,11 @@ export interface Account {
   readonly tenantName: string;
   /** Whether the password must be changed before anything else. */
   readonly mustChangePassword: boolean;
+  /**
+   * Whether a second factor must be added before anything else, with the calls of
+   * `AuthService`, in `cokuyo/api`.
+   */
+  readonly mustAddSecondFactor: boolean;
   /** What a person logs in with. `undefined` for a program. */
   readonly email: string | undefined;
   readonly roles: readonly AccountRole[];
@@ -140,10 +149,31 @@ export interface Account {
    * server checks every request anyway.
    */
   readonly actions: readonly TenantAction[];
+  /** How a person logs in. `undefined` for a program. */
+  readonly loginWays: LoginWays | undefined;
   /** How a person wants to see Cokuyo. */
   readonly preferences: Preferences;
   /** The fewest characters that a new password needs. */
   readonly passwordLength: number;
+}
+
+/** How a person proves who they are. */
+export interface LoginWays {
+  readonly hasPassword: boolean;
+  /** Whether the password also needs a code of their authenticator app. */
+  readonly hasSecondFactor: boolean;
+  /** How many of the codes for when they lose the app were not used. */
+  readonly recoveryCodesLeft: number;
+  /** Their accounts of other providers, such as Google. */
+  readonly providers: readonly LinkedProvider[];
+}
+
+/** An account of a provider with which a person logs in. */
+export interface LinkedProvider {
+  /** The id of the provider. */
+  readonly id: number;
+  /** The email that it has there, which may be another. `undefined` when it gave none. */
+  readonly email: string | undefined;
 }
 
 /**
@@ -181,6 +211,28 @@ export interface Preferences {
 export async function connect(address: string, login: Login, options: ConnectOptions = {}): Promise<Client> {
   const auth = await Auth.logIn(new Http(serverUrl(address)), login);
   return new Client(auth, options);
+}
+
+/**
+ * What a server does for whoever is not logged in, such as what the page to log in needs:
+ *
+ * ```js
+ * import { AuthService } from "cokuyo/api";
+ *
+ * const { providers } = await apiWithoutLogin(location.origin, AuthService).getLoginOptions({});
+ * ```
+ *
+ * Every other call is refused. In a browser, those that log somebody in leave the session in
+ * its cookie, and {@link connect} goes on with `"session"`.
+ *
+ * @throws {InvalidError} When the address is not one.
+ */
+export function apiWithoutLogin<Methods extends GenServiceMethods>(
+  address: string,
+  service: GenService<Methods>,
+): Api<GenService<Methods>> {
+  const http = new Http(serverUrl(address));
+  return api(async (rpc, request) => (await http.send(rpc, request)).answer, service);
 }
 
 /** An account at work in a server. It comes from {@link connect}. */
@@ -674,9 +726,11 @@ function readAccount(wire: GetCurrentAccountResponse): Account {
     name,
     tenantName,
     mustChangePassword,
+    mustAddSecondFactor: wire.mustAddSecondFactor,
     email,
     roles,
     actions: (wire.permissions?.tenant ?? []).flatMap((action) => TENANT_ACTIONS.get(action) ?? []),
+    loginWays: wire.loginWays && readLoginWays(wire.loginWays),
     preferences: {
       ...(language === undefined ? {} : { language }),
       ...(theme === Theme.LIGHT ? { theme: "light" } : {}),
@@ -684,6 +738,12 @@ function readAccount(wire: GetCurrentAccountResponse): Account {
     },
     passwordLength,
   };
+}
+
+function readLoginWays(ways: WireLoginWays): LoginWays {
+  const { hasPassword, hasSecondFactor, recoveryCodesLeft } = ways;
+  const providers = ways.providers.map(({ id, email }) => ({ id: safe(id), email: email || undefined }));
+  return { hasPassword, hasSecondFactor, recoveryCodesLeft, providers };
 }
 
 function writeTheme(theme: "light" | "dark"): Theme {

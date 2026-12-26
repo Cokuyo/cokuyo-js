@@ -19,11 +19,15 @@ const MARGIN = 60_000;
  *
  * - `{ token }`, of a service account, as programs do.
  * - `{ email, password }`, of a person. In a browser, the session is then in a
- *   cookie that no code can read, and the pages of the server share it.
+ *   cookie that no code can read, and the pages of the server share it. When the server
+ *   refuses it with the reason `"SECOND_FACTOR_NEEDED"`, it also needs the `code` that their
+ *   authenticator app shows now, or one of their recovery codes.
  * - `"session"`, only in a browser: with that cookie, which an earlier login left.
  */
 export type Login =
-  { readonly token: string } | { readonly email: string; readonly password: string } | "session";
+  | { readonly token: string }
+  | { readonly email: string; readonly password: string; readonly code?: string }
+  | "session";
 
 /** What proves who asks. */
 export interface Token {
@@ -70,8 +74,9 @@ export class Auth {
   static async logIn(http: Http, login: Login): Promise<Auth> {
     const auth = new Auth(http, login);
     if (login !== "session" && "email" in login) {
-      const { email, password } = login;
-      const { answer, serverTime } = await http.send(AUTH.login, { email, password, client: auth.kind });
+      const { email, password, code = "" } = login;
+      const request = { email, password, code, client: auth.kind };
+      const { answer, serverTime } = await http.send(AUTH.login, request);
       auth.#keep(answer.session, serverTime);
       if (!auth.#hasCookie) {
         return auth;

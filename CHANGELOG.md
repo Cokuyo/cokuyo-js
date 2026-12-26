@@ -2,6 +2,11 @@
 
 ## 0.6.0
 
+- `connect` takes the `code` of the second factor of a person, when the server asks for one.
+- `apiWithoutLogin`: the calls for whoever is not logged in, such as those of an invitation, of
+  a forgotten password and of the login with another provider.
+- `account` says how a person logs in, in `loginWays`, and whether they must add a second factor.
+- `ProvidersService`, in `cokuyo/api`: the providers of single sign-on of a tenant.
 - `plant.api` and `cokuyo/api`: the rest of what a server does, such as finding, editing and
   importing variables, users, roles, integrations and settings. A folder and a variable say what
   the account may do there, in `actions`.

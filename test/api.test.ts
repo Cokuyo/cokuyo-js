@@ -152,12 +152,24 @@ test("a person chooses how to see it", async (t) => {
       permissions: { tenant: [TenantAction.VIEWS, TenantAction.AUDIT, 99 as TenantAction] },
       preferences: { language: "es", theme: Theme.DARK },
       passwordLength: 12,
+      loginWays: { hasPassword: true, providers: [{ id: 5n, email: "ana@gmail.example" }, { id: 6n }] },
+      mustAddSecondFactor: true,
     });
   assert.deepEqual(await soon(client.account()), {
     id: 3,
     name: "Ana",
     tenantName: "North plant",
     mustChangePassword: false,
+    mustAddSecondFactor: true,
+    loginWays: {
+      hasPassword: true,
+      hasSecondFactor: false,
+      recoveryCodesLeft: 0,
+      providers: [
+        { id: 5, email: "ana@gmail.example" },
+        { id: 6, email: undefined },
+      ],
+    },
     email: "ana@example.com",
     roles: [{ builtIn: "OPERATOR" }, { name: "Night shift" }],
     actions: ["views", "audit"],

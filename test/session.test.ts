@@ -3,8 +3,15 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import test from "node:test";
 import { promisify } from "node:util";
+import { fromBinary } from "@bufbuild/protobuf";
+import {
+  AuthService,
+  GetLoginOptionsResponseSchema,
+  LoginRequestSchema,
+} from "../dist/generated/cokuyo/v1/auth_service_pb.js";
 import { ErrorCode, ErrorSchema } from "../dist/generated/cokuyo/v1/error_pb.js";
 import {
+  apiWithoutLogin,
   ClosedError,
   connect,
   InvalidError,
@@ -28,6 +35,8 @@ test("a token that is refused is changed for another once", async (t) => {
     name: "Ana",
     tenantName: "North plant",
     mustChangePassword: false,
+    mustAddSecondFactor: false,
+    loginWays: undefined,
     email: undefined,
     roles: [],
     actions: [],
@@ -52,6 +61,25 @@ test("many at once ask for the next session only once", async (t) => {
   plant.tokensLast = 900_000;
   await soon(Promise.all(Array.from({ length: 20 }, () => client.account())));
   assert.equal(plant.asked("refresh").length, 1);
+});
+
+test("a person with a second factor gives its code", async (t) => {
+  const plant = await Plant.start(t);
+  await plant.client({ ...PERSON, code: "123456" });
+  const sent = () => fromBinary(LoginRequestSchema, plant.asked("login")[0]?.body ?? new Uint8Array());
+  assert.deepEqual([sent().password, sent().code], [PERSON.password, "123456"]);
+});
+
+test("what needs no login is asked without one", async (t) => {
+  const plant = await Plant.start(t);
+  plant.answer = ({ path, proof }) =>
+    path.endsWith("/options") && proof === ""
+      ? message(200, GetLoginOptionsResponseSchema, { providers: [{ id: 5n, name: "Google" }] })
+      : undefined;
+  const auth = apiWithoutLogin(plant.address, AuthService);
+  const { providers } = await soon(auth.getLoginOptions({}));
+  assert.equal(providers[0]?.name, "Google");
+  await assert.rejects(soon(auth.getCurrentAccount({})), ServerError);
 });
 
 test("a session that ended needs another login", async (t) => {
