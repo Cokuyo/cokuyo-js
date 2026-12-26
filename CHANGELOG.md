@@ -7,6 +7,9 @@
   the account may do there, in `actions`.
 - `ViewsService`, in `cokuyo/api`: the views that the operators see, which of them use a
   variable, and the first one of each role.
+- `GraphicsService`, in `cokuyo/api`: the images and the symbols that a tenant gives to its
+  views. `plant.graphicFile` gives the file of one.
+- `isStill` of a view, for one where nothing moves.
 - `Init`, in `cokuyo/api`, is the type of what a request may be written as.
 - `account` also gives the email, the roles, what they allow on the tenant, the preferences
   and how long a new password must be. `changePreferences` chooses the language and the theme.

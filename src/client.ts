@@ -23,6 +23,7 @@ import * as events from "./events.js";
 import { Following, FollowingAlarms, FollowingEvery } from "./following.js";
 import { Theme } from "./generated/cokuyo/v1/account_pb.js";
 import { AuthService, type GetCurrentAccountResponse } from "./generated/cokuyo/v1/auth_service_pb.js";
+import { GraphicsService } from "./generated/cokuyo/v1/graphic_service_pb.js";
 import { BuiltInRole, TenantAction as WireTenantAction } from "./generated/cokuyo/v1/role_pb.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
 import * as history from "./history.js";
@@ -559,11 +560,27 @@ export class Client {
   }
 
   /**
+   * The file of an image or a symbol of the tenant, by its id, as the server keeps it. The
+   * rest of what can be done with them is in `GraphicsService`, of `cokuyo/api`.
+   *
+   * A page of the same server can also show an image with its address,
+   * `/api/v1/graphics/{id}/file`, when its person is logged in with a cookie.
+   *
+   * @throws {CokuyoError} When it could not be read.
+   */
+  async graphicFile(id: bigint): Promise<Uint8Array<ArrayBuffer>> {
+    this.#checkOpen();
+    const file = await this.#auth.download(GraphicsService.method.getGraphicFile, { id });
+    return new Uint8Array(await new Response(file).arrayBuffer());
+  }
+
+  /**
    * The calls of a service of `cokuyo/api`, which has the rest of what a server does: the
    * tree of variables, users, roles, integrations, plant gateways and settings.
    *
    * Each one is sent once. If the connection fails, what was asked may be done or not.
-   * What gives a file is in {@link downloadHistory} and {@link downloadEvents}.
+   * What gives a file is in {@link downloadHistory}, {@link downloadEvents} and
+   * {@link graphicFile}.
    */
   api<Methods extends GenServiceMethods>(service: GenService<Methods>): Api<GenService<Methods>> {
     return api(async (rpc, request) => {
