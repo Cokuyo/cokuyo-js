@@ -7,6 +7,8 @@
   a forgotten password and of the login with another provider.
 - `account` says how a person logs in, in `loginWays`, and whether they must add a second factor.
 - `ProvidersService`, in `cokuyo/api`: the providers of single sign-on of a tenant.
+- `ScreensService`, in `cokuyo/api`: the control room screens. `account` says in `screen` whether
+  a browser is one, and until when its operator has it.
 - `plant.api` and `cokuyo/api`: the rest of what a server does, such as finding, editing and
   importing variables, users, roles, integrations and settings. A folder and a variable say what
   the account may do there, in `actions`.

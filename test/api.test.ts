@@ -154,6 +154,7 @@ test("a person chooses how to see it", async (t) => {
       passwordLength: 12,
       loginWays: { hasPassword: true, providers: [{ id: 5n, email: "ana@gmail.example" }, { id: 6n }] },
       mustAddSecondFactor: true,
+      screen: { id: 9n, name: "Control room 1", taken: true, endsUs: 1_700_000_000_000_000n },
     });
   assert.deepEqual(await soon(client.account()), {
     id: 3,
@@ -164,6 +165,7 @@ test("a person chooses how to see it", async (t) => {
     loginWays: {
       hasPassword: true,
       hasSecondFactor: false,
+      hasPin: false,
       recoveryCodesLeft: 0,
       providers: [
         { id: 5, email: "ana@gmail.example" },
@@ -175,6 +177,7 @@ test("a person chooses how to see it", async (t) => {
     actions: ["views", "audit"],
     preferences: { language: "es", theme: "dark" },
     passwordLength: 12,
+    screen: { id: 9, name: "Control room 1", endsAt: new Date(1_700_000_000_000) },
   });
 
   plant.answer = () => message(200, ChangePreferencesResponseSchema, {});

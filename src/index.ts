@@ -36,6 +36,7 @@ export {
   apiWithoutLogin,
   type Client,
   type ConnectOptions,
+  type CurrentScreen,
   connect,
   type FollowAlarmsOptions,
   type FollowEveryOptions,

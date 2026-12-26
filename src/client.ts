@@ -26,6 +26,7 @@ import {
   AuthService,
   type GetCurrentAccountResponse,
   type LoginWays as WireLoginWays,
+  type CurrentScreen as WireScreen,
 } from "./generated/cokuyo/v1/auth_service_pb.js";
 import { GraphicsService } from "./generated/cokuyo/v1/graphic_service_pb.js";
 import { BuiltInRole, TenantAction as WireTenantAction } from "./generated/cokuyo/v1/role_pb.js";
@@ -155,6 +156,22 @@ export interface Account {
   readonly preferences: Preferences;
   /** The fewest characters that a new password needs. */
   readonly passwordLength: number;
+  /** The control room screen where it is. `undefined` anywhere else. */
+  readonly screen: CurrentScreen | undefined;
+}
+
+/**
+ * A browser that an administrator registered as a control room screen. It shows the plant
+ * without anybody logged in, and the operators take it with their PIN.
+ */
+export interface CurrentScreen {
+  readonly id: number;
+  readonly name: string;
+  /**
+   * When the operator who took it leaves it, unless they go on. `undefined` when nobody took
+   * it, and then the account is that of the screen, which only views.
+   */
+  readonly endsAt: Date | undefined;
 }
 
 /** How a person proves who they are. */
@@ -162,6 +179,8 @@ export interface LoginWays {
   readonly hasPassword: boolean;
   /** Whether the password also needs a code of their authenticator app. */
   readonly hasSecondFactor: boolean;
+  /** Whether they have a PIN, with which they take the control room screens. */
+  readonly hasPin: boolean;
   /** How many of the codes for when they lose the app were not used. */
   readonly recoveryCodesLeft: number;
   /** Their accounts of other providers, such as Google. */
@@ -737,13 +756,19 @@ function readAccount(wire: GetCurrentAccountResponse): Account {
       ...(theme === Theme.DARK ? { theme: "dark" } : {}),
     },
     passwordLength,
+    screen: wire.screen && readScreen(wire.screen),
   };
 }
 
+function readScreen({ id, name, endsUs }: WireScreen): CurrentScreen {
+  const endsAt = endsUs === undefined ? undefined : new Date(Number(endsUs / 1000n));
+  return { id: safe(id), name, endsAt };
+}
+
 function readLoginWays(ways: WireLoginWays): LoginWays {
-  const { hasPassword, hasSecondFactor, recoveryCodesLeft } = ways;
+  const { hasPassword, hasSecondFactor, hasPin, recoveryCodesLeft } = ways;
   const providers = ways.providers.map(({ id, email }) => ({ id: safe(id), email: email || undefined }));
-  return { hasPassword, hasSecondFactor, recoveryCodesLeft, providers };
+  return { hasPassword, hasSecondFactor, hasPin, recoveryCodesLeft, providers };
 }
 
 function writeTheme(theme: "light" | "dark"): Theme {
