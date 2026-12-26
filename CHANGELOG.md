@@ -16,6 +16,7 @@
 - `ListPlugins` takes the `language` of the texts of the forms.
 - `ServerError.translations`: the explanation of the server in other languages. What
   integrations, points, notifiers and gateways say of a failure has them too.
+- `updateProvider`, in `ProvidersService`, takes another `clientId`.
 
 ## 0.6.0
 
