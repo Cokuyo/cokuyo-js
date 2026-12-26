@@ -145,7 +145,8 @@ The messages are those of the protocol: ids are `bigint`, and times are in micro
 call is sent once, so if the connection fails, what was asked may be done or not.
 
 A `ServerError` has the explanation of the server in English. To explain it in another
-language, use its `reason`, such as `"NAME_TAKEN"`, and its `details`.
+language, use its `reason`, such as `"NAME_TAKEN"`, and its `details`. Many of those without
+a reason come already in Spanish, in `translations.es`.
 
 ## Whom to trust
 

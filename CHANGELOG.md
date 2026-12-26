@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- `MachineService`, in `cokuyo/api`: the settings of the machine of a server, without its
+  secrets.
+- `ListPlugins` takes the `language` of the texts of the forms.
+- `ServerError.translations`: the explanation of the server in other languages. What
+  integrations, points, notifiers and gateways say of a failure has them too.
+
 ## 0.6.0
 
 - `connect` takes the `code` of the second factor of a person, when the server asks for one.

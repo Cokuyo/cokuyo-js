@@ -28,6 +28,11 @@ export class ServerError extends CokuyoError {
   /** The explanation of the server, in English, for people. */
   readonly explanation: string;
   /**
+   * The same in other languages, by their tag, such as `es`. Empty when the server only has
+   * it in English.
+   */
+  readonly translations: Readonly<Record<string, string>>;
+  /**
    * What exactly is wrong. `undefined` when the server gave no reason, or one that this
    * version does not know: a program shows the {@link explanation} then.
    */
@@ -69,6 +74,7 @@ export class ServerError extends CokuyoError {
     super(`${about}${error.message} (${known})${item}`);
     this.code = known;
     this.explanation = error.message;
+    this.translations = error.translations ?? {};
     const reason = WireErrorReason[error.reason ?? 0] as keyof typeof WireErrorReason | undefined;
     this.reason = reason === "UNSPECIFIED" ? undefined : reason;
     this.details = error.details ?? {};
