@@ -1,7 +1,7 @@
 import type { Command, CommandNews } from "../commands.js";
-import { type CokuyoError, InvalidError, NothingLeftError, ServerError, VariablesError } from "../errors.js";
-import type { ServerMessage } from "../generated/cokuyo/v1/live_pb.js";
-import type { Change } from "../generated/cokuyo/v1/subscription_pb.js";
+import { InvalidError, type LiraysError, NothingLeftError, ServerError, VariablesError } from "../errors.js";
+import type { ServerMessage } from "../generated/lirays/v1/live_pb.js";
+import type { Change } from "../generated/lirays/v1/subscription_pb.js";
 import { type Lost, readValue, safe, type Value, type VariableRef } from "../values.js";
 import { Feed } from "./feed.js";
 import { anotherAnswer, each, wasRemoved } from "./latest.js";
@@ -141,7 +141,7 @@ export class Commands implements Follows {
     // What somebody writes meanwhile is refused, and what is here is still to be done.
   }
 
-  end(error?: CokuyoError): void {
+  end(error?: LiraysError): void {
     if (error) {
       this.feed.fail(error);
     } else {

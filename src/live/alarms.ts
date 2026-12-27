@@ -1,12 +1,12 @@
 import { equals, type MessageInitShape } from "@bufbuild/protobuf";
 import { type ActiveAlarm, type AlarmNews, inOrder, readAlarm } from "../alarms.js";
-import { type CokuyoError, NothingLeftError } from "../errors.js";
+import { type LiraysError, NothingLeftError } from "../errors.js";
 import {
   ActiveAlarmSchema,
   type SubscribeAlarmsRequestSchema,
   type ActiveAlarm as WireAlarm,
-} from "../generated/cokuyo/v1/active_alarms_pb.js";
-import type { ServerMessage } from "../generated/cokuyo/v1/live_pb.js";
+} from "../generated/lirays/v1/active_alarms_pb.js";
+import type { ServerMessage } from "../generated/lirays/v1/live_pb.js";
 import { safe } from "../values.js";
 import { Feed } from "./feed.js";
 import { anotherAnswer } from "./latest.js";
@@ -132,7 +132,7 @@ export class Alarms implements Follows {
     this.feed.changed();
   }
 
-  end(error?: CokuyoError): void {
+  end(error?: LiraysError): void {
     if (error) {
       this.lost();
       this.feed.fail(error);

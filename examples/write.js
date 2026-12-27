@@ -1,10 +1,10 @@
 // Writes a number to a variable.
-import { connect, WriteUnknownError } from "cokuyo";
+import { connect, WriteUnknownError } from "lirays";
 
-const { COKUYO_ADDRESS = "", COKUYO_TOKEN = "" } = process.env;
+const { LIRAYS_ADDRESS = "", LIRAYS_TOKEN = "" } = process.env;
 const [variable = "", number] = process.argv.slice(2);
 
-const plant = await connect(COKUYO_ADDRESS, { token: COKUYO_TOKEN });
+const plant = await connect(LIRAYS_ADDRESS, { token: LIRAYS_TOKEN });
 try {
   const { seq } = await plant.write(variable, Number(number));
   console.log(`stored in the batch ${seq}`);

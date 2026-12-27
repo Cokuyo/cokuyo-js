@@ -8,8 +8,8 @@ import {
   AuthService,
   GetLoginOptionsResponseSchema,
   LoginRequestSchema,
-} from "../dist/generated/cokuyo/v1/auth_service_pb.js";
-import { ErrorCode, ErrorSchema } from "../dist/generated/cokuyo/v1/error_pb.js";
+} from "../dist/generated/lirays/v1/auth_service_pb.js";
+import { ErrorCode, ErrorSchema } from "../dist/generated/lirays/v1/error_pb.js";
 import {
   apiWithoutLogin,
   ClosedError,

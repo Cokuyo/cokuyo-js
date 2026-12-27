@@ -1,9 +1,9 @@
 {
-  "name": "cokuyo",
-  "version": "0.7.0",
-  "description": "Client of the Cokuyo SCADA platform: follow, read and write the variables of a plant, or connect a machine to it, in Node.js and in the browser.",
+  "name": "lirays",
+  "version": "0.8.0",
+  "description": "Client of the LiRAYS Scada platform: follow, read and write the variables of a plant, or connect a machine to it, in Node.js and in the browser.",
   "keywords": [
-    "cokuyo",
+    "lirays",
     "scada",
     "industrial",
     "automation",
@@ -12,10 +12,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Cokuyo/cokuyo-js.git"
+    "url": "git+https://github.com/LiRAYS-Automation/lirays-js.git"
   },
-  "homepage": "https://github.com/Cokuyo/cokuyo-js#readme",
-  "bugs": "https://github.com/Cokuyo/cokuyo-js/issues",
+  "homepage": "https://github.com/LiRAYS-Automation/lirays-js#readme",
+  "bugs": "https://github.com/LiRAYS-Automation/lirays-js/issues",
   "type": "module",
   "sideEffects": false,
   "exports": {

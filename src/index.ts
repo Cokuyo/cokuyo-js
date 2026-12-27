@@ -1,5 +1,5 @@
 /**
- * Client of the Cokuyo SCADA platform.
+ * Client of the LiRAYS Scada platform.
  *
  * A program connects once, and the SDK takes care of the cuts of the network: it
  * connects again, follows the same variables and catches up.
@@ -62,10 +62,10 @@ export {
 export {
   AlarmsError,
   ClosedError,
-  CokuyoError,
   type ErrorCode,
   type ErrorReason,
   InvalidError,
+  LiraysError,
   NoAnswerError,
   NotConnectedError,
   NothingLeftError,

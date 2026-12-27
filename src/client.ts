@@ -23,20 +23,20 @@ import type {
 } from "./events.js";
 import * as events from "./events.js";
 import { Following, FollowingAlarms, FollowingEvery } from "./following.js";
-import { Theme } from "./generated/cokuyo/v1/account_pb.js";
+import { Theme } from "./generated/lirays/v1/account_pb.js";
 import {
   AuthService,
   type GetCurrentAccountResponse,
   type LoginWays as WireLoginWays,
   type CurrentScreen as WireScreen,
-} from "./generated/cokuyo/v1/auth_service_pb.js";
-import { BackupsService } from "./generated/cokuyo/v1/backup_service_pb.js";
-import { GraphicsService } from "./generated/cokuyo/v1/graphic_service_pb.js";
+} from "./generated/lirays/v1/auth_service_pb.js";
+import { BackupsService } from "./generated/lirays/v1/backup_service_pb.js";
+import { GraphicsService } from "./generated/lirays/v1/graphic_service_pb.js";
 import {
   BuiltInRole,
   type FolderAction,
   TenantAction as WireTenantAction,
-} from "./generated/cokuyo/v1/role_pb.js";
+} from "./generated/lirays/v1/role_pb.js";
 import type { DownloadOptions, HistoryOptions, HistoryRange, Past } from "./history.js";
 import * as history from "./history.js";
 import { Alarms } from "./live/alarms.js";
@@ -146,7 +146,7 @@ export interface Account {
   readonly mustChangePassword: boolean;
   /**
    * Whether a second factor must be added before anything else, with the calls of
-   * `AuthService`, in `cokuyo/api`.
+   * `AuthService`, in `lirays/api`.
    */
   readonly mustAddSecondFactor: boolean;
   /** What a person logs in with. `undefined` for a program. */
@@ -161,7 +161,7 @@ export interface Account {
   readonly folderActions: readonly FolderAction[];
   /** How a person logs in. `undefined` for a program. */
   readonly loginWays: LoginWays | undefined;
-  /** How a person wants to see Cokuyo. */
+  /** How a person wants to see LiRAYS. */
   readonly preferences: Preferences;
   /** The fewest characters that a new password needs. */
   readonly passwordLength: number;
@@ -205,7 +205,7 @@ export interface LinkedProvider {
 }
 
 /**
- * A role of an account: one of Cokuyo, such as `"TENANT_ADMINISTRATOR"`, or the name of one
+ * A role of an account: one of LiRAYS, such as `"TENANT_ADMINISTRATOR"`, or the name of one
  * that an administrator created.
  */
 export type AccountRole = { readonly builtIn: string } | { readonly name: string };
@@ -218,7 +218,7 @@ export type AccountRole = { readonly builtIn: string } | { readonly name: string
 export type TenantAction = "views" | "accounts" | "gateways" | "tenant" | "audit";
 
 /**
- * How a person wants to see Cokuyo, in any browser where they log in. What is left out is
+ * How a person wants to see LiRAYS, in any browser where they log in. What is left out is
  * that of the browser.
  */
 export interface Preferences {
@@ -235,7 +235,7 @@ export interface Preferences {
  * its settings file, and always with a token.
  *
  * @param address Such as `"https://planta-norte"` or `"planta-norte:8443"`.
- * @throws {CokuyoError} When the server cannot be reached or refuses the login.
+ * @throws {LiraysError} When the server cannot be reached or refuses the login.
  */
 export async function connect(address: string, login: Login, options: ConnectOptions = {}): Promise<Client> {
   const auth = await Auth.logIn(new Http(serverUrl(address)), login);
@@ -246,7 +246,7 @@ export async function connect(address: string, login: Login, options: ConnectOpt
  * What a server does for whoever is not logged in, such as what the page to log in needs:
  *
  * ```js
- * import { AuthService } from "cokuyo/api";
+ * import { AuthService } from "lirays/api";
  *
  * const { providers } = await apiWithoutLogin(location.origin, AuthService).getLoginOptions({});
  * ```
@@ -279,7 +279,7 @@ export class Client {
    * Reads what a variable has now, or several, once.
    *
    * @throws {VariablesError} When some of them cannot be read. It says which.
-   * @throws {CokuyoError} When they could not be asked for.
+   * @throws {LiraysError} When they could not be asked for.
    */
   read(variable: VariableRef, options?: Patience): Promise<Reading>;
   read(variables: Iterable<VariableRef>, options?: Patience): Promise<Reading[]>;
@@ -324,7 +324,7 @@ export class Client {
    * another one may have followed it, and the old value would win.
    *
    * @throws {WriteUnknownError} When no answer came in time, so it may be done or not.
-   * @throws {CokuyoError} When it was not done.
+   * @throws {LiraysError} When it was not done.
    */
   write(variable: VariableRef, value: Data, options?: WriteOptions): Promise<Stored> {
     return this.writeAll([[variable, value]], options);
@@ -372,7 +372,7 @@ export class Client {
    * takes it, only the last value is given.
    *
    * @throws {VariablesError} When some of them cannot be followed. It says which.
-   * @throws {CokuyoError} When it could not begin.
+   * @throws {LiraysError} When it could not begin.
    */
   async follow(
     named: VariableRef | Iterable<VariableRef>,
@@ -397,7 +397,7 @@ export class Client {
    * either: the server keeps the changes.
    *
    * @throws {VariablesError} When some of them cannot be followed. It says which.
-   * @throws {CokuyoError} When it could not begin. It is a {@link ServerError} with
+   * @throws {LiraysError} When it could not begin. It is a {@link ServerError} with
    * `"OUT_OF_RANGE"` when the server never had the batch to go on after, as when an
    * older copy of it was restored.
    */
@@ -431,7 +431,7 @@ export class Client {
    * }
    * ```
    *
-   * @throws {CokuyoError} When it could not begin.
+   * @throws {LiraysError} When it could not begin.
    */
   async followAlarms(
     folder: string | number = "/",
@@ -462,7 +462,7 @@ export class Client {
    * connection is lost before the answer: doing it twice changes nothing.
    *
    * @throws {AlarmsError} When some were refused. It says which. The rest is done.
-   * @throws {CokuyoError} When it was not done.
+   * @throws {LiraysError} When it was not done.
    */
   async acknowledge(
     alarms: ActiveAlarm | SeenAlarm | Iterable<ActiveAlarm | SeenAlarm>,
@@ -544,7 +544,7 @@ export class Client {
    * }
    * ```
    *
-   * @throws {CokuyoError} When it could not be read. If one of them may not be viewed,
+   * @throws {LiraysError} When it could not be read. If one of them may not be viewed,
    * none is given.
    */
   async history(named: VariableRef | Iterable<VariableRef>, options: HistoryOptions): Promise<Past> {
@@ -572,7 +572,7 @@ export class Client {
    * When it is cut, reading it fails, so a part is never taken for the whole. To have
    * all of it in memory, as a page that saves it: `await new Response(file).blob()`.
    *
-   * @throws {CokuyoError} When it did not begin.
+   * @throws {LiraysError} When it did not begin.
    */
   async downloadHistory(
     named: VariableRef | Iterable<VariableRef>,
@@ -592,7 +592,7 @@ export class Client {
    * }
    * ```
    *
-   * @throws {CokuyoError} When they could not be read.
+   * @throws {LiraysError} When they could not be read.
    */
   async events(options: EventsOptions = {}): Promise<PlantEvent[]> {
     this.#checkOpen();
@@ -613,7 +613,7 @@ export class Client {
    * leaves an entry in the audit trail. When it is cut, reading it fails, as with
    * {@link downloadHistory}.
    *
-   * @throws {CokuyoError} When it did not begin.
+   * @throws {LiraysError} When it did not begin.
    */
   async downloadEvents(
     options: DownloadEventsOptions = {},
@@ -626,7 +626,7 @@ export class Client {
    * The accounts and the integrations whose events can be looked for, by their name, with
    * only their kind, their id and their name. It needs the permission `Audit`.
    *
-   * @throws {CokuyoError} When they could not be read.
+   * @throws {LiraysError} When they could not be read.
    */
   async eventAuthors(): Promise<EventAuthor[]> {
     this.#checkOpen();
@@ -641,7 +641,7 @@ export class Client {
    * write on the disk of the server could make the whole chain again: that is found only
    * with a `last` that was kept somewhere else, given here as `since`.
    *
-   * @throws {CokuyoError} When it could not be checked.
+   * @throws {LiraysError} When it could not be checked.
    */
   async verifyEvents(journal: EventJournal = "audit", since = ""): Promise<Verified> {
     this.#checkOpen();
@@ -650,12 +650,12 @@ export class Client {
 
   /**
    * The file of an image or a symbol of the tenant, by its id, as the server keeps it. The
-   * rest of what can be done with them is in `GraphicsService`, of `cokuyo/api`.
+   * rest of what can be done with them is in `GraphicsService`, of `lirays/api`.
    *
    * A page of the same server can also show an image with its address,
    * `/api/v1/graphics/{id}/file`, when its person is logged in with a cookie.
    *
-   * @throws {CokuyoError} When it could not be read.
+   * @throws {LiraysError} When it could not be read.
    */
   async graphicFile(id: bigint): Promise<Uint8Array<ArrayBuffer>> {
     this.#checkOpen();
@@ -669,7 +669,7 @@ export class Client {
    * has 12 characters or more. It needs the permissions `Tenant` and `Accounts`. When it is
    * cut, reading it fails, as with {@link downloadHistory}.
    *
-   * @throws {CokuyoError} When it did not begin.
+   * @throws {LiraysError} When it did not begin.
    */
   async exportTenant(password: string): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
     this.#checkOpen();
@@ -677,7 +677,7 @@ export class Client {
   }
 
   /**
-   * The calls of a service of `cokuyo/api`, which has the rest of what a server does: the
+   * The calls of a service of `lirays/api`, which has the rest of what a server does: the
    * tree of variables, users, roles, integrations, plant gateways and settings.
    *
    * Each one is sent once. If the connection fails, what was asked may be done or not.
@@ -703,7 +703,7 @@ export class Client {
   }
 
   /**
-   * Changes how the person who is logged in wants to see Cokuyo. What is left out is
+   * Changes how the person who is logged in wants to see LiRAYS. What is left out is
    * that of the browser from now on.
    */
   async changePreferences({ language, theme }: Preferences): Promise<void> {
@@ -727,7 +727,7 @@ export class Client {
   /**
    * Ends the session at the server, and closes the client.
    *
-   * @throws {CokuyoError} When the server could not be told. The client goes on open.
+   * @throws {LiraysError} When the server could not be told. The client goes on open.
    */
   async logOut(): Promise<void> {
     this.#checkOpen();

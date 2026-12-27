@@ -1,6 +1,6 @@
-import { type CokuyoError, NothingLeftError, ServerError, VariablesError } from "../errors.js";
-import type { ServerMessage } from "../generated/cokuyo/v1/live_pb.js";
-import type { BatchInfo } from "../generated/cokuyo/v1/subscription_pb.js";
+import { type LiraysError, NothingLeftError, ServerError, VariablesError } from "../errors.js";
+import type { ServerMessage } from "../generated/lirays/v1/live_pb.js";
+import type { BatchInfo } from "../generated/lirays/v1/subscription_pb.js";
 import {
   type Change,
   type EveryNews,
@@ -203,7 +203,7 @@ export class Every implements Follows {
     this.#batch = [];
   }
 
-  end(error?: CokuyoError): void {
+  end(error?: LiraysError): void {
     if (error) {
       this.feed.fail(error);
     } else {

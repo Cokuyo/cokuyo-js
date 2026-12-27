@@ -4,9 +4,9 @@ import {
   AuthService,
   type GetCurrentAccountResponse,
   type Session,
-} from "./generated/cokuyo/v1/auth_service_pb.js";
-import { ErrorCode } from "./generated/cokuyo/v1/error_pb.js";
-import { ClientKind } from "./generated/cokuyo/v1/live_pb.js";
+} from "./generated/lirays/v1/auth_service_pb.js";
+import { ErrorCode } from "./generated/lirays/v1/error_pb.js";
+import { ClientKind } from "./generated/lirays/v1/live_pb.js";
 import type { Http } from "./rest.js";
 
 const AUTH = AuthService.method;

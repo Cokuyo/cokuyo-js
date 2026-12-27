@@ -18,8 +18,8 @@ import {
   NotUnderstoodError,
   ServerError,
 } from "./errors.js";
-import { ErrorSchema } from "./generated/cokuyo/v1/error_pb.js";
 import { http } from "./generated/google/api/annotations_pb.js";
+import { ErrorSchema } from "./generated/lirays/v1/error_pb.js";
 
 const PROTOBUF = "application/x-protobuf";
 const YAML = "application/yaml";
@@ -176,7 +176,7 @@ function isMessage(response: Response): boolean {
 }
 
 function notMessage(response: Response): NotUnderstoodError {
-  return new NotUnderstoodError(`HTTP ${response.status}, without a message of Cokuyo`);
+  return new NotUnderstoodError(`HTTP ${response.status}, without a message of LiRAYS`);
 }
 
 /** The fields of a request that do not go in its body, each with its name. */

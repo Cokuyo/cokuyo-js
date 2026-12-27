@@ -1,8 +1,8 @@
-import type { CokuyoError } from "../errors.js";
+import type { LiraysError } from "../errors.js";
 import { NothingLeftError, NotUnderstoodError, ServerError, VariablesError } from "../errors.js";
-import { ErrorCode } from "../generated/cokuyo/v1/error_pb.js";
-import type { ServerMessage } from "../generated/cokuyo/v1/live_pb.js";
-import type { CurrentValue, VariableResult } from "../generated/cokuyo/v1/values_pb.js";
+import { ErrorCode } from "../generated/lirays/v1/error_pb.js";
+import type { ServerMessage } from "../generated/lirays/v1/live_pb.js";
+import type { CurrentValue, VariableResult } from "../generated/lirays/v1/values_pb.js";
 import { type News, readValue, safe, type Value, type VariableRef } from "../values.js";
 import { Feed } from "./feed.js";
 import type { Answer, Body, Follows } from "./live.js";
@@ -167,7 +167,7 @@ export class Latest implements Follows {
     this.feed.changed();
   }
 
-  end(error?: CokuyoError): void {
+  end(error?: LiraysError): void {
     if (error) {
       this.lost();
       this.feed.fail(error);

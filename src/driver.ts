@@ -10,7 +10,7 @@ import {
 import { Command, type CommandNews } from "./commands.js";
 import { ClosedError, InvalidError, ServerError, VariablesError } from "./errors.js";
 import { Following, type FollowingEvery } from "./following.js";
-import { ErrorCode } from "./generated/cokuyo/v1/error_pb.js";
+import { ErrorCode } from "./generated/lirays/v1/error_pb.js";
 import { type Arrived, Commands } from "./live/commands.js";
 import { type Connection, Live, PATIENCE } from "./live/live.js";
 import { MAX_ITEMS } from "./live/names.js";
@@ -53,14 +53,14 @@ export interface PublishOptions extends QualityOptions {
 }
 
 /**
- * Connects the program of an External driver: one that takes to Cokuyo a machine or a system
+ * Connects the program of an External driver: one that takes to LiRAYS a machine or a system
  * of your own. Only in Node.js, since a page would show its token to whoever opens it.
  *
  * It uses only the variables in the table of that driver, and stays connected until
  * {@link Driver.close}.
  *
  * @param address Such as `"https://planta-norte"` or `"planta-norte:8443"`.
- * @throws {CokuyoError} When the server cannot be reached or refuses the token. It is a
+ * @throws {LiraysError} When the server cannot be reached or refuses the token. It is a
  * {@link ServerError} with `"UNAVAILABLE"` while the driver is disabled.
  */
 export async function connectDriver(address: string, options: DriverOptions): Promise<Driver> {
@@ -95,7 +95,7 @@ export class Driver {
    *
    * @throws {WriteUnknownError} When no answer came in time, so it may be stored or not.
    * @throws {ReplacedError} When another program took the place of this one.
-   * @throws {CokuyoError} When it is not stored.
+   * @throws {LiraysError} When it is not stored.
    */
   publish(variable: VariableRef, value: Data, options?: PublishOptions): Promise<void> {
     return this.publishAll([[variable, value]], options);
@@ -164,7 +164,7 @@ export class Driver {
    * arrives late. The values that this driver gives do not come back.
    *
    * @throws {VariablesError} When some of them cannot be taken. It says which.
-   * @throws {CokuyoError} When it could not begin. The `for await` fails when another program
+   * @throws {LiraysError} When it could not begin. The `for await` fails when another program
    * takes the place of this one, or with 50,000 commands waiting for the program.
    */
   async commands(

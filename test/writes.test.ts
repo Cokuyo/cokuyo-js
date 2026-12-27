@@ -1,7 +1,7 @@
 // Writing and reading, when the connection is cut.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ErrorCode } from "../dist/generated/cokuyo/v1/error_pb.js";
+import { ErrorCode } from "../dist/generated/lirays/v1/error_pb.js";
 import {
   type Client,
   ClosedError,

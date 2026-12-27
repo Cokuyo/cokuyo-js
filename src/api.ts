@@ -5,7 +5,7 @@
  * Each service of the protocol is here, with its messages, and `Client.api` asks them:
  *
  * ```js
- * import { NamespaceService, VariableOrder } from "cokuyo/api";
+ * import { NamespaceService, VariableOrder } from "lirays/api";
  *
  * const tree = plant.api(NamespaceService);
  * const { ids, total } = await tree.findVariables({

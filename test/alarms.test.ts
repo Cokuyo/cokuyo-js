@@ -6,10 +6,10 @@ import type {
   ActiveAlarmSchema,
   ActOnAlarmsResponseSchema,
   AlarmUpdateSchema,
-} from "../dist/generated/cokuyo/v1/active_alarms_pb.js";
-import { AlarmPriority, LimitLevel } from "../dist/generated/cokuyo/v1/alarm_pb.js";
-import { ErrorCode } from "../dist/generated/cokuyo/v1/error_pb.js";
-import { FolderAction } from "../dist/generated/cokuyo/v1/role_pb.js";
+} from "../dist/generated/lirays/v1/active_alarms_pb.js";
+import { AlarmPriority, LimitLevel } from "../dist/generated/lirays/v1/alarm_pb.js";
+import { ErrorCode } from "../dist/generated/lirays/v1/error_pb.js";
+import { FolderAction } from "../dist/generated/lirays/v1/role_pb.js";
 import {
   type AlarmNews,
   AlarmsError,
