@@ -29,7 +29,7 @@ export class Command {
   /**
    * The device took it.
    *
-   * @throws {CokuyoError} When the server could not be told in 10 seconds.
+   * @throws {LiraysError} When the server could not be told in 10 seconds.
    */
   async applied(): Promise<void> {
     await this.#answerOnce(undefined);
@@ -39,7 +39,7 @@ export class Command {
    * The device did not take it, for this reason, which whoever wrote it sees: a text or
    * what a `catch` gives.
    *
-   * @throws {CokuyoError} When the server could not be told in 10 seconds.
+   * @throws {LiraysError} When the server could not be told in 10 seconds.
    */
   async failed(why: unknown): Promise<void> {
     await this.#answerOnce(why instanceof Error ? why.message : String(why));

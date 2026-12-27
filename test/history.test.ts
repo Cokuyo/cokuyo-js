@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import test from "node:test";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { ErrorCode } from "../dist/generated/cokuyo/v1/error_pb.js";
-import { ReadHistoryResponseSchema } from "../dist/generated/cokuyo/v1/history_pb.js";
-import { Quality, Reason, type ValueSchema } from "../dist/generated/cokuyo/v1/values_pb.js";
+import { ErrorCode } from "../dist/generated/lirays/v1/error_pb.js";
+import { ReadHistoryResponseSchema } from "../dist/generated/lirays/v1/history_pb.js";
+import { Quality, Reason, type ValueSchema } from "../dist/generated/lirays/v1/values_pb.js";
 import { InvalidError, NotConnectedError, NotUnderstoodError, ServerError } from "../dist/index.js";
 import { type Answer, type Asked, message, Plant, refusal, sleep, soon } from "./plant.ts";
 

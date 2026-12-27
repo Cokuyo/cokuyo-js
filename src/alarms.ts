@@ -5,9 +5,9 @@ import type {
   ActOnAlarmsRequestSchema,
   ActOnAlarmsResponse,
   ActiveAlarm as WireAlarm,
-} from "./generated/cokuyo/v1/active_alarms_pb.js";
-import type { AutomaticMessage } from "./generated/cokuyo/v1/alarm_pb.js";
-import type { FolderAction } from "./generated/cokuyo/v1/role_pb.js";
+} from "./generated/lirays/v1/active_alarms_pb.js";
+import type { AutomaticMessage } from "./generated/lirays/v1/alarm_pb.js";
+import type { FolderAction } from "./generated/lirays/v1/role_pb.js";
 import { date } from "./history.js";
 import { MAX_ITEMS } from "./live/names.js";
 import { readValue, safe, type Value } from "./values.js";
@@ -44,7 +44,7 @@ export interface ActiveAlarm {
   /** Why it is turned off. */
   readonly outOfService: AlarmOutOfService | undefined;
   /**
-   * What the account may do with it, with the `FolderAction` of `cokuyo/api`: `ACKNOWLEDGE`,
+   * What the account may do with it, with the `FolderAction` of `lirays/api`: `ACKNOWLEDGE`,
    * `SHELVE`, or `EDIT_ALARMS` to take it out of service.
    */
   readonly actions: readonly FolderAction[];

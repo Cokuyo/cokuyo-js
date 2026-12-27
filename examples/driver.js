@@ -1,11 +1,11 @@
 // A simulated oven, as a driver of your own.
-import { connectDriver, ReplacedError } from "cokuyo";
+import { connectDriver, ReplacedError } from "lirays";
 
-const { COKUYO_ADDRESS = "", COKUYO_TOKEN = "" } = process.env;
+const { LIRAYS_ADDRESS = "", LIRAYS_TOKEN = "" } = process.env;
 const [folder] = process.argv.slice(2);
 const HIGHEST = 300;
 
-const oven = await connectDriver(COKUYO_ADDRESS, { token: COKUYO_TOKEN });
+const oven = await connectDriver(LIRAYS_ADDRESS, { token: LIRAYS_TOKEN });
 process.once("SIGINT", () => oven.close());
 
 let now = 20;

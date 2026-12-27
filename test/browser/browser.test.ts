@@ -8,18 +8,18 @@ import { type Browser, chromium, type Page } from "playwright-core";
 import {
   ChangePasswordResponseSchema,
   LoginRequestSchema,
-} from "../../dist/generated/cokuyo/v1/auth_service_pb.js";
-import { ErrorCode } from "../../dist/generated/cokuyo/v1/error_pb.js";
-import { ClientKind, GoodbyeReason } from "../../dist/generated/cokuyo/v1/live_pb.js";
+} from "../../dist/generated/lirays/v1/auth_service_pb.js";
+import { ErrorCode } from "../../dist/generated/lirays/v1/error_pb.js";
+import { ClientKind, GoodbyeReason } from "../../dist/generated/lirays/v1/live_pb.js";
 import type { Following } from "../../dist/index.js";
 import { type Asked, message, Plant, refusal, soon } from "../plant.ts";
 
-type Cokuyo = typeof import("../../dist/index.js");
+type Lirays = typeof import("../../dist/index.js");
 
 declare global {
   // What the page of the tests has.
-  var cokuyo: Cokuyo;
-  var client: Awaited<ReturnType<Cokuyo["connect"]>>;
+  var lirays: Lirays;
+  var client: Awaited<ReturnType<Lirays["connect"]>>;
   var line: Following;
 }
 
@@ -28,10 +28,10 @@ let script: string;
 
 before(async () => {
   const built = await build({
-    stdin: { contents: 'export * from "cokuyo";', resolveDir: import.meta.dirname },
+    stdin: { contents: 'export * from "lirays";', resolveDir: import.meta.dirname },
     bundle: true,
     format: "iife",
-    globalName: "cokuyo",
+    globalName: "lirays",
     platform: "browser",
     write: false,
   });
@@ -44,11 +44,11 @@ before(async () => {
 after(() => browser?.close());
 
 const page = ({ path }: Asked) => {
-  const html = "<!doctype html><title>Plant</title><script src=/cokuyo.js></script>";
+  const html = "<!doctype html><title>Plant</title><script src=/lirays.js></script>";
   switch (path) {
     case "/":
       return [200, { "content-type": "text/html" }, html] as const;
-    case "/cokuyo.js":
+    case "/lirays.js":
       return [200, { "content-type": "text/javascript" }, script] as const;
     default:
       return undefined;
@@ -67,14 +67,14 @@ async function open(plant: Plant): Promise<Page> {
 const logIn = (page: Page) =>
   page.evaluate(async () => {
     const person = { email: "ana@example.com", password: "correct horse" };
-    globalThis.client = await cokuyo.connect(location.origin, person);
+    globalThis.client = await lirays.connect(location.origin, person);
   });
 
 /** The name of the error of a login with the session of the browser, if there is any. */
 const goOn = (page: Page) =>
   page.evaluate(async () => {
     try {
-      globalThis.client = await cokuyo.connect(location.origin, "session");
+      globalThis.client = await lirays.connect(location.origin, "session");
       return undefined;
     } catch (error) {
       return (error as Error).name;
@@ -170,7 +170,7 @@ test("a new password does not end what the page follows", async (t) => {
       await sleep(300);
       const session = { accessToken: "", refreshToken: "", expiresUs: 0n };
       const [status, headers, body] = message(200, ChangePasswordResponseSchema, { session });
-      const cookie = "__Host-cokuyo=another; Path=/; Secure; HttpOnly; SameSite=Strict";
+      const cookie = "__Host-lirays=another; Path=/; Secure; HttpOnly; SameSite=Strict";
       return [status, { ...headers, "set-cookie": cookie }, body];
     }
     const isOld = isEnded && proof !== "another";
@@ -202,12 +202,12 @@ test("a page of another place is told why it cannot connect", async (t) => {
   const [plant, other] = [await Plant.start(t), await Plant.start(t)];
   const page = await open(other);
   const why = await page.evaluate(async (address) => {
-    const connected = cokuyo.connect(address, { token: "token" });
+    const connected = lirays.connect(address, { token: "token" });
     return connected.then(String, (error: Error) => `${error.name}: ${error.message}`);
   }, plant.address);
   assert.match(why, /^NotConnectedError: .*`http.allowed_sites`.* has "http:\/\/localhost/);
   const driver = await page.evaluate(async (address) => {
-    const connected = cokuyo.connectDriver(address, { token: "token" });
+    const connected = lirays.connectDriver(address, { token: "token" });
     return connected.then(String, (error: Error) => `${error.name}: ${error.message}`);
   }, plant.address);
   assert.match(driver, /^InvalidError: a driver runs in Node.js/);
@@ -219,7 +219,7 @@ test("a page of another place that is allowed works with its token, and without 
   const page = await open(other);
   plant.allow(other.address);
   const following = page.evaluate(async (address) => {
-    globalThis.client = await cokuyo.connect(address, { token: "token" });
+    globalThis.client = await lirays.connect(address, { token: "token" });
     globalThis.line = await client.follow("/temperature");
   }, plant.address);
   const [line, hello] = await plant.enter();

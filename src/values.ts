@@ -4,7 +4,7 @@ import {
   Quality as WireQuality,
   Reason as WireReason,
   type Value as WireValue,
-} from "./generated/cokuyo/v1/values_pb.js";
+} from "./generated/lirays/v1/values_pb.js";
 
 /**
  * A variable, as a program names it: by its path, such as
@@ -15,7 +15,7 @@ export type VariableRef = string | number;
 /**
  * The data of a value.
  *
- * An integer of Cokuyo has 64 bits. It is a `bigint` only when it is beyond
+ * An integer of LiRAYS has 64 bits. It is a `bigint` only when it is beyond
  * `Number.MAX_SAFE_INTEGER`, where a `number` would be another one.
  */
 export type Data = number | bigint | boolean | string;

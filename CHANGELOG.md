@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- It speaks the protocol `lirays.v1`, of LiRAYS Scada 0.9.
+- `LiraysError` is what every error of the SDK extends.
+- The examples read `LIRAYS_ADDRESS` and `LIRAYS_TOKEN`.
+
 ## 0.7.0
 
 - `connectDriver`: the program of an External driver, in Node.js. It publishes values and

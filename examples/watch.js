@@ -1,9 +1,9 @@
 // Shows what some variables have, each time they change.
-import { connect } from "cokuyo";
+import { connect } from "lirays";
 
-const { COKUYO_ADDRESS = "", COKUYO_TOKEN = "" } = process.env;
+const { LIRAYS_ADDRESS = "", LIRAYS_TOKEN = "" } = process.env;
 
-const plant = await connect(COKUYO_ADDRESS, { token: COKUYO_TOKEN });
+const plant = await connect(LIRAYS_ADDRESS, { token: LIRAYS_TOKEN });
 process.once("SIGINT", () => plant.close());
 
 for await (const news of await plant.follow(process.argv.slice(2))) {

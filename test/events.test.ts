@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import test from "node:test";
-import { AlarmPriority } from "../dist/generated/cokuyo/v1/alarm_pb.js";
-import { ErrorCode } from "../dist/generated/cokuyo/v1/error_pb.js";
+import { AlarmPriority } from "../dist/generated/lirays/v1/alarm_pb.js";
+import { ErrorCode } from "../dist/generated/lirays/v1/error_pb.js";
 import {
   EventAuthorKind,
   EventCategory,
@@ -13,7 +13,7 @@ import {
   ListEventAuthorsResponseSchema,
   ReadEventsResponseSchema,
   VerifyEventsResponseSchema,
-} from "../dist/generated/cokuyo/v1/events_pb.js";
+} from "../dist/generated/lirays/v1/events_pb.js";
 import { InvalidError, ServerError } from "../dist/index.js";
 import { type Asked, message, Plant, refusal, soon } from "./plant.ts";
 

@@ -1,14 +1,14 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
-  type CokuyoError,
   InvalidError,
+  type LiraysError,
   NotUnderstoodError,
   ServerError,
   WriteUnknownError,
 } from "../errors.js";
-import type { ServerMessage } from "../generated/cokuyo/v1/live_pb.js";
-import type { PublishSchema, ReadingSchema } from "../generated/cokuyo/v1/publish_pb.js";
-import type { Quality, Reason } from "../generated/cokuyo/v1/values_pb.js";
+import type { ServerMessage } from "../generated/lirays/v1/live_pb.js";
+import type { PublishSchema, ReadingSchema } from "../generated/lirays/v1/publish_pb.js";
+import type { Quality, Reason } from "../generated/lirays/v1/values_pb.js";
 import { MAX_ITEMS } from "./names.js";
 import { failure } from "./socket.js";
 import { after } from "./timer.js";
@@ -28,7 +28,7 @@ interface Waiting {
   /** When it gives up, as `Date.now()` says it. */
   readonly until: number;
   readonly resolve: (unknown: readonly bigint[]) => void;
-  readonly reject: (error: CokuyoError) => void;
+  readonly reject: (error: LiraysError) => void;
   readonly stopWaiting: () => void;
 }
 
@@ -42,7 +42,7 @@ interface Item {
   /** The number it was sent with, while nobody knows whether it is stored. */
   number: bigint | undefined;
   /** Why the server did not store it the last time. */
-  refused: CokuyoError | undefined;
+  refused: LiraysError | undefined;
 }
 
 /** The connection, seen from what publishes. */
@@ -50,7 +50,7 @@ export interface Publishing {
   /** There is something to send. */
   changed(): void;
   /** Why what was never sent has waited too long. */
-  whyNot(): CokuyoError;
+  whyNot(): LiraysError;
 }
 
 /**
@@ -78,7 +78,7 @@ export class Publisher {
    */
   readonly #given = new Map<bigint, readonly [Quality, Reason]>();
   /** Why nothing more is sent. */
-  #over: CokuyoError | undefined;
+  #over: LiraysError | undefined;
 
   start(live: Publishing): void {
     this.#live = live;
@@ -228,7 +228,7 @@ export class Publisher {
   }
 
   /** Neither this one nor those after it are stored. */
-  #notStored(item: Item, number: bigint, error: CokuyoError): void {
+  #notStored(item: Item, number: bigint, error: LiraysError): void {
     let again = this.#sent.splice(this.#sent.indexOf(item));
     this.#void += again.length - 1;
     this.#next = number;
@@ -250,7 +250,7 @@ export class Publisher {
   }
 
   /** Whether one that the server does not take can be sent without what is wrong in it. */
-  #isStillGood(item: Item, error: CokuyoError): boolean {
+  #isStillGood(item: Item, error: LiraysError): boolean {
     const isServer = error instanceof ServerError;
     const of = isServer && typeof error.target === "number" ? BigInt(error.target) : undefined;
     if (isServer && error.code === "PERMISSION_DENIED" && of !== undefined) {
@@ -281,19 +281,19 @@ export class Publisher {
     item.waiting = undefined;
   }
 
-  #reject(item: Item, why: CokuyoError): void {
+  #reject(item: Item, why: LiraysError): void {
     item.waiting?.stopWaiting();
     item.waiting?.reject(why);
     item.waiting = undefined;
   }
 
   /** The program does not wait for it any more, because of this. */
-  #giveUp(item: Item, why: CokuyoError): void {
+  #giveUp(item: Item, why: LiraysError): void {
     const isInDoubt = item.number !== undefined;
     this.#reject(item, isInDoubt ? new WriteUnknownError({ cause: why }) : (item.refused ?? why));
   }
 
-  #whyNot(): CokuyoError {
+  #whyNot(): LiraysError {
     return this.#live?.whyNot() ?? new InvalidError("the driver is not connected");
   }
 
@@ -305,7 +305,7 @@ export class Publisher {
   }
 
   /** Nothing more will be sent. */
-  stop(why: CokuyoError): void {
+  stop(why: LiraysError): void {
     this.#over = why;
     this.lost();
     for (const item of this.#toSend) {

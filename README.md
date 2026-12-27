@@ -1,15 +1,15 @@
-# cokuyo
+# lirays
 
-The JavaScript and TypeScript SDK of [Cokuyo](https://github.com/Cokuyo), a SCADA
+The JavaScript and TypeScript SDK of [LiRAYS Scada](https://github.com/LiRAYS-Automation), a SCADA
 platform. It follows, reads and writes the variables of a plant, and gives their history. In
 Node.js, it also connects a machine or a system of your own as a driver.
 
 ```sh
-npm install cokuyo
+npm install lirays
 ```
 
 ```js
-import { connect } from "cokuyo";
+import { connect } from "lirays";
 
 const plant = await connect("https://planta-norte", { token });
 
@@ -26,7 +26,7 @@ for await (const news of await plant.follow(["/north/line1/temperature"])) {
 }
 ```
 
-It does the same as the [Rust SDK](https://github.com/Cokuyo/cokuyo-rust) when the network
+It does the same as the [Rust SDK](https://github.com/LiRAYS-Automation/lirays-rust) when the network
 fails. Until version 1.0, anything may change.
 
 It needs Node.js 22 or later, or a browser of today, and it is an ES module.
@@ -34,11 +34,11 @@ It needs Node.js 22 or later, or a browser of today, and it is an ES module.
 ## A driver of your own
 
 A program that reads a machine or a system by itself registers as an **External driver** in
-Cokuyo, which gives it a token. It uses only the variables in the table of that driver, and it
+LiRAYS, which gives it a token. It uses only the variables in the table of that driver, and it
 runs in Node.js: a page would show its token to whoever opens it.
 
 ```js
-import { connectDriver } from "cokuyo";
+import { connectDriver } from "lirays";
 
 const oven = await connectDriver("https://planta-norte", { token });
 await oven.publish("/north/oven/temperature", 21.5);
@@ -115,12 +115,12 @@ A portal of your own, on its own address, can show the plant too:
    ```
 
 2. The page connects with the token of a service account: `connect(address, { token })`. It
-   cannot log in with an email, and it never uses the session that somebody has open in Cokuyo.
+   cannot log in with an email, and it never uses the session that somebody has open in LiRAYS.
 
 **Whoever opens the page can read its token**, and do with it all that its role allows. Give it
 a role that only views what the page shows.
 
-[examples/page.html](https://github.com/Cokuyo/cokuyo-js/blob/main/examples/page.html) is a
+[examples/page.html](https://github.com/LiRAYS-Automation/lirays-js/blob/main/examples/page.html) is a
 whole page to copy, which needs nothing installed.
 
 When it cannot connect, the browser does not say why. Look at three things:
@@ -196,10 +196,10 @@ disk can make up another trail.
 ## The rest of the API
 
 `plant.api` has the tree of variables, users, roles, service accounts, integrations, plant
-gateways and settings, with the services and the messages of `cokuyo/api`:
+gateways and settings, with the services and the messages of `lirays/api`:
 
 ```js
-import { NamespaceService } from "cokuyo/api";
+import { NamespaceService } from "lirays/api";
 
 const tree = plant.api(NamespaceService);
 const { ids, total } = await tree.findVariables({ recursive: true, text: "pump3 temperature" });
@@ -229,13 +229,13 @@ Or, if the authority is installed in the system, `node --use-system-ca program.j
 
 ## Numbers
 
-An integer of Cokuyo has 64 bits. It is a `number`, or a `bigint` when it is beyond
+An integer of LiRAYS has 64 bits. It is a `number`, or a `bigint` when it is beyond
 `Number.MAX_SAFE_INTEGER`, where a `number` would be another one. Every time and wait is in
 milliseconds.
 
 ## Examples
 
-They read the address and the token from `COKUYO_ADDRESS` and `COKUYO_TOKEN`.
+They read the address and the token from `LIRAYS_ADDRESS` and `LIRAYS_TOKEN`.
 
 ```sh
 node examples/watch.js /north/line1/temperature
@@ -253,6 +253,6 @@ node examples/driver.js /north/oven
 
 ## License
 
-MIT; see [LICENSE](https://github.com/Cokuyo/cokuyo-js/blob/main/LICENSE). The files of
+MIT; see [LICENSE](https://github.com/LiRAYS-Automation/lirays-js/blob/main/LICENSE). The files of
 `dist/generated/google` are of Google, under the Apache 2.0 license; see
-[LICENSE-APACHE](https://github.com/Cokuyo/cokuyo-js/blob/main/LICENSE-APACHE).
+[LICENSE-APACHE](https://github.com/LiRAYS-Automation/lirays-js/blob/main/LICENSE-APACHE).

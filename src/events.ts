@@ -1,8 +1,8 @@
 import type { MessageInitShape, MessageShape } from "@bufbuild/protobuf";
 import type { Auth } from "./auth.js";
 import { type ErrorCode, InvalidError } from "./errors.js";
-import { type AutomaticMessage, AlarmPriority as WirePriority } from "./generated/cokuyo/v1/alarm_pb.js";
-import { ErrorCode as WireErrorCode } from "./generated/cokuyo/v1/error_pb.js";
+import { type AutomaticMessage, AlarmPriority as WirePriority } from "./generated/lirays/v1/alarm_pb.js";
+import { ErrorCode as WireErrorCode } from "./generated/lirays/v1/error_pb.js";
 import {
   EventAuthorKind,
   EventChainProblemKind,
@@ -14,8 +14,8 @@ import {
   type Event as WireEvent,
   EventJournal as WireJournal,
   EventPlace as WirePlace,
-} from "./generated/cokuyo/v1/events_pb.js";
-import { EventsService } from "./generated/cokuyo/v1/events_service_pb.js";
+} from "./generated/lirays/v1/events_pb.js";
+import { EventsService } from "./generated/lirays/v1/events_service_pb.js";
 import { date, fileFormat, type Moment, text } from "./history.js";
 import { safe } from "./values.js";
 

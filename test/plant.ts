@@ -16,8 +16,8 @@ import {
   RefreshLoginRequestSchema,
   RefreshLoginResponseSchema,
   type SessionSchema,
-} from "../dist/generated/cokuyo/v1/auth_service_pb.js";
-import { ErrorCode, ErrorSchema } from "../dist/generated/cokuyo/v1/error_pb.js";
+} from "../dist/generated/lirays/v1/auth_service_pb.js";
+import { ErrorCode, ErrorSchema } from "../dist/generated/lirays/v1/error_pb.js";
 import {
   type ClientMessage,
   ClientMessageSchema,
@@ -26,13 +26,13 @@ import {
   type ReplySchema,
   type Request,
   ServerMessageSchema,
-} from "../dist/generated/cokuyo/v1/live_pb.js";
-import type { Publish } from "../dist/generated/cokuyo/v1/publish_pb.js";
+} from "../dist/generated/lirays/v1/live_pb.js";
+import type { Publish } from "../dist/generated/lirays/v1/publish_pb.js";
 import {
   Quality,
   type ValueSchema,
   type VariableResultSchema,
-} from "../dist/generated/cokuyo/v1/values_pb.js";
+} from "../dist/generated/lirays/v1/values_pb.js";
 import { type Client, connect, connectDriver, type Driver } from "../dist/index.js";
 
 const PROTOBUF = "application/x-protobuf";
@@ -109,7 +109,7 @@ export function refusal(status: number, code: ErrorCode, text: string): Answer {
   return message(status, ErrorSchema, { code, message: text });
 }
 
-const COOKIE = "__Host-cokuyo";
+const COOKIE = "__Host-lirays";
 
 function proofOf(headers: IncomingHttpHeaders): string {
   const cookie = headers.cookie?.split("; ").find((one) => one.startsWith(`${COOKIE}=`));

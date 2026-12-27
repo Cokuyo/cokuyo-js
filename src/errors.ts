@@ -2,7 +2,7 @@ import {
   type Error as WireError,
   ErrorCode as WireErrorCode,
   ErrorReason as WireErrorReason,
-} from "./generated/cokuyo/v1/error_pb.js";
+} from "./generated/lirays/v1/error_pb.js";
 import type { VariableRef } from "./values.js";
 
 /** The code of a refusal, such as `"PERMISSION_DENIED"`. */
@@ -15,12 +15,12 @@ export type ErrorCode = Exclude<keyof typeof WireErrorCode, "UNSPECIFIED">;
 export type ErrorReason = Exclude<keyof typeof WireErrorReason, "UNSPECIFIED">;
 
 /** Why something was not done. Every other error of the SDK is one of these. */
-export class CokuyoError extends Error {
-  override readonly name: string = "CokuyoError";
+export class LiraysError extends Error {
+  override readonly name: string = "LiraysError";
 }
 
 /** The server refused it. */
-export class ServerError extends CokuyoError {
+export class ServerError extends LiraysError {
   override readonly name = "ServerError";
 
   /** What programs look at. */
@@ -86,7 +86,7 @@ export class ServerError extends CokuyoError {
 }
 
 /** Some variables cannot be read or followed, so none is. */
-export class VariablesError extends CokuyoError {
+export class VariablesError extends LiraysError {
   override readonly name = "VariablesError";
 
   /** Each of those variables, as the program named it, and why. */
@@ -102,7 +102,7 @@ export class VariablesError extends CokuyoError {
 }
 
 /** The server refused what was asked of some alarms. That of the others is done. */
-export class AlarmsError extends CokuyoError {
+export class AlarmsError extends LiraysError {
   override readonly name = "AlarmsError";
 
   /** The id of each of those alarms, and why. */
@@ -121,7 +121,7 @@ export class AlarmsError extends CokuyoError {
  * The write, what a driver published or what was asked of some alarms was sent, and no answer came in time: it
  * may be done or not. Look at the variable, or at the machine, before writing again.
  */
-export class WriteUnknownError extends CokuyoError {
+export class WriteUnknownError extends LiraysError {
   override readonly name = "WriteUnknownError";
 
   /** @internal */
@@ -131,7 +131,7 @@ export class WriteUnknownError extends CokuyoError {
 }
 
 /** It could not be asked, so it was not done, as when the network is down. */
-export class NotConnectedError extends CokuyoError {
+export class NotConnectedError extends LiraysError {
   override readonly name = "NotConnectedError";
 
   /** @internal */
@@ -141,7 +141,7 @@ export class NotConnectedError extends CokuyoError {
 }
 
 /** The server did not answer in time something that changes nothing. */
-export class NoAnswerError extends CokuyoError {
+export class NoAnswerError extends LiraysError {
   override readonly name = "NoAnswerError";
 
   /** @internal */
@@ -151,7 +151,7 @@ export class NoAnswerError extends CokuyoError {
 }
 
 /** The session ended, and the program has to connect again. */
-export class SessionEndedError extends CokuyoError {
+export class SessionEndedError extends LiraysError {
   override readonly name = "SessionEndedError";
 
   /** The answer of the server. */
@@ -168,7 +168,7 @@ export class SessionEndedError extends CokuyoError {
  * Another program connected with the token of the same driver, which has one at a time. This
  * one does not connect again: they would take the place of each other for ever.
  */
-export class ReplacedError extends CokuyoError {
+export class ReplacedError extends LiraysError {
   override readonly name = "ReplacedError";
 
   /** @internal */
@@ -178,12 +178,12 @@ export class ReplacedError extends CokuyoError {
 }
 
 /** The program asked for something that cannot be. */
-export class InvalidError extends CokuyoError {
+export class InvalidError extends LiraysError {
   override readonly name = "InvalidError";
 }
 
-/** What answers is not a Cokuyo server, or is one that is too new. */
-export class NotUnderstoodError extends CokuyoError {
+/** What answers is not a LiRAYS server, or is one that is too new. */
+export class NotUnderstoodError extends LiraysError {
   override readonly name = "NotUnderstoodError";
 
   /** @internal */
@@ -196,7 +196,7 @@ export class NotUnderstoodError extends CokuyoError {
  * None of the variables is followed any more: they were removed, or the account
  * may no longer view them.
  */
-export class NothingLeftError extends CokuyoError {
+export class NothingLeftError extends LiraysError {
   override readonly name = "NothingLeftError";
 
   /** @internal */
@@ -206,7 +206,7 @@ export class NothingLeftError extends CokuyoError {
 }
 
 /** The program closed the client. */
-export class ClosedError extends CokuyoError {
+export class ClosedError extends LiraysError {
   override readonly name = "ClosedError";
 
   /** @internal */

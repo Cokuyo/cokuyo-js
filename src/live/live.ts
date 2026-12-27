@@ -2,15 +2,15 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Auth, Token } from "../auth.js";
 import {
   ClosedError,
-  type CokuyoError,
   isOfTheToken,
+  type LiraysError,
   NoAnswerError,
   NotConnectedError,
   NotUnderstoodError,
   ServerError,
   WriteUnknownError,
 } from "../errors.js";
-import type { Reply, RequestSchema, ServerMessage } from "../generated/cokuyo/v1/live_pb.js";
+import type { Reply, RequestSchema, ServerMessage } from "../generated/lirays/v1/live_pb.js";
 import type { Publisher } from "./publisher.js";
 import { type Failure, failure, Socket } from "./socket.js";
 import { after } from "./timer.js";
@@ -47,7 +47,7 @@ export type Connection =
   /** `"idle"` when nothing needs it. */
   | { readonly state: "idle" | "connecting" | "open" }
   /** The SDK keeps trying while something needs it. */
-  | { readonly state: "lost"; readonly error: CokuyoError };
+  | { readonly state: "lost"; readonly error: LiraysError };
 
 /** Something that the program follows, seen from the connection. */
 export interface Follows {
@@ -67,7 +67,7 @@ export interface Follows {
   lost(): void;
   /** It is no longer followed: because of an error, or because the program closed
    * the client. */
-  end(error?: CokuyoError): void;
+  end(error?: LiraysError): void;
 }
 
 /** Something asked once. */
@@ -77,7 +77,7 @@ interface Ask {
   /** When it is given up on, as `Date.now()` says it. */
   readonly until: number;
   readonly resolve: (answer: Answer) => void;
-  readonly reject: (error: CokuyoError) => void;
+  readonly reject: (error: LiraysError) => void;
   readonly stopWaiting: () => void;
   /** Whether it was sent on this connection. */
   isSent: boolean;
@@ -96,7 +96,7 @@ interface Followed {
     | { readonly is: "wanted" | "delayed" | "paused" }
     | { readonly is: "asked" | "open"; readonly number: number };
   /** Whoever waits for it to be open for the first time. */
-  opening: { resolve(): void; reject(error: CokuyoError): void } | undefined;
+  opening: { resolve(): void; reject(error: LiraysError): void } | undefined;
   /** Stops the wait of `opening`. */
   stopWaiting: () => void;
   /** Stops the wait of a place that is delayed. */
@@ -108,7 +108,7 @@ interface Line {
   readonly socket: Socket;
   token: Token;
   /** What to do with each answer, by the number of its request. */
-  readonly waiting: Map<number, (reply: Answer | CokuyoError) => void>;
+  readonly waiting: Map<number, (reply: Answer | LiraysError) => void>;
   /** What each subscription is of, by its number. */
   readonly subscriptions: Map<number, Followed>;
   lastNumber: number;
@@ -134,7 +134,7 @@ export class Live {
   #isWorking = false;
   #isClosed = false;
   /** Why a driver does nothing more, although the program did not close it. */
-  #over: CokuyoError | undefined;
+  #over: LiraysError | undefined;
   /** Ends what the work is waiting for. */
   #wake: () => void = () => {};
 
@@ -160,7 +160,7 @@ export class Live {
   }
 
   /** Why nothing else can be asked. */
-  get #ended(): CokuyoError | undefined {
+  get #ended(): LiraysError | undefined {
     return this.#isClosed ? new ClosedError() : this.#over;
   }
 
@@ -413,7 +413,7 @@ export class Live {
     return this.#lastRequest;
   }
 
-  #request(line: Line, id: number, body: Body, answered: (answer: Answer | CokuyoError) => void): void {
+  #request(line: Line, id: number, body: Body, answered: (answer: Answer | LiraysError) => void): void {
     line.socket.send({ case: "request", value: { requestId: BigInt(id), body } });
     line.waiting.set(id, answered);
   }
@@ -459,7 +459,7 @@ export class Live {
   }
 
   /** The answer to something asked once, which may have been given up on. */
-  #finish(id: number, answer: Answer | CokuyoError): void {
+  #finish(id: number, answer: Answer | LiraysError): void {
     const ask = this.#take(id);
     if (!ask) {
       return;
@@ -476,7 +476,7 @@ export class Live {
   }
 
   /** It will not be sent again, and this is why. */
-  #giveUp(id: number, why: CokuyoError): void {
+  #giveUp(id: number, why: LiraysError): void {
     const ask = this.#take(id);
     ask?.reject(ask.isWrite && ask.timesSent > 0 ? new WriteUnknownError({ cause: why }) : why);
   }
@@ -521,13 +521,13 @@ export class Live {
     }
   }
 
-  #followAnswered(line: Line, followed: Followed, number: number, answer: Answer | CokuyoError): void {
+  #followAnswered(line: Line, followed: Followed, number: number, answer: Answer | LiraysError): void {
     if (!this.#followed.has(followed)) {
       // The program stopped following it meanwhile.
       this.#unsubscribe(line, number);
       return;
     }
-    let error: CokuyoError;
+    let error: LiraysError;
     try {
       if (answer instanceof Error) {
         throw answer;
@@ -583,7 +583,7 @@ export class Live {
   }
 
   /** It is no longer followed, without an error when the program closed the client. */
-  #end(followed: Followed, error: CokuyoError | undefined): void {
+  #end(followed: Followed, error: LiraysError | undefined): void {
     this.#followed.delete(followed);
     followed.stopWaiting();
     followed.stopDelaying();
@@ -634,7 +634,7 @@ export class Live {
   }
 
   /** The connection is lost, or there was none. */
-  #lost(error: CokuyoError): void {
+  #lost(error: LiraysError): void {
     this.#set({ state: "lost", error });
     for (const ask of this.#asks.values()) {
       ask.isSent = false;
@@ -649,7 +649,7 @@ export class Live {
     this.#publisher?.lost();
   }
 
-  #endAll(ofAsks: CokuyoError, ofFollowed: CokuyoError | undefined): void {
+  #endAll(ofAsks: LiraysError, ofFollowed: LiraysError | undefined): void {
     for (const id of [...this.#asks.keys()]) {
       this.#giveUp(id, ofAsks);
     }

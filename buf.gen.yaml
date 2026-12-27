@@ -3,7 +3,7 @@ clean: true
 inputs:
   - directory: proto
     paths:
-      - proto/cokuyo
+      - proto/lirays
 plugins:
   - local: protoc-gen-es
     out: src/generated

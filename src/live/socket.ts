@@ -2,23 +2,23 @@ import { create, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { openWebSocket } from "#websocket";
 import type { Auth, Token } from "../auth.js";
 import {
-  CokuyoError,
   explain,
   InvalidError,
   isOfTheToken,
+  LiraysError,
   NotConnectedError,
   NotUnderstoodError,
   ReplacedError,
   ServerError,
   SessionEndedError,
 } from "../errors.js";
-import type { Error as WireError } from "../generated/cokuyo/v1/error_pb.js";
+import type { Error as WireError } from "../generated/lirays/v1/error_pb.js";
 import {
   ClientMessageSchema,
   GoodbyeReason,
   type ServerMessage,
   ServerMessageSchema,
-} from "../generated/cokuyo/v1/live_pb.js";
+} from "../generated/lirays/v1/live_pb.js";
 import { VERSION } from "../generated/version.js";
 import { notConnected, read } from "../rest.js";
 import { after } from "./timer.js";
@@ -56,7 +56,7 @@ export type Next =
 
 /** Why there is no connection. */
 export interface Failure {
-  readonly error: CokuyoError;
+  readonly error: LiraysError;
   readonly next: Next;
 }
 
@@ -219,7 +219,7 @@ export function failure(error: unknown): Failure {
     return { error, next: "stop" };
   }
   const known =
-    error instanceof CokuyoError ? error : new NotConnectedError(explain(error), { cause: error });
+    error instanceof LiraysError ? error : new NotConnectedError(explain(error), { cause: error });
   return { error: known, next: { after: 0 } };
 }
 

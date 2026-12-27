@@ -7,8 +7,8 @@ import {
   type ReadHistoryRequestSchema,
   type ReadHistoryResponseSchema,
   type HistoryInterval as WireInterval,
-} from "./generated/cokuyo/v1/history_pb.js";
-import { HistoryService } from "./generated/cokuyo/v1/history_service_pb.js";
+} from "./generated/lirays/v1/history_pb.js";
+import { HistoryService } from "./generated/lirays/v1/history_service_pb.js";
 import {
   type Data,
   type Quality,

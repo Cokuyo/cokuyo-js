@@ -2,16 +2,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { ErrorCode, type ErrorSchema } from "../dist/generated/cokuyo/v1/error_pb.js";
-import { GoodbyeReason } from "../dist/generated/cokuyo/v1/live_pb.js";
-import type { WriteResult } from "../dist/generated/cokuyo/v1/publish_pb.js";
-import { Quality, Reason } from "../dist/generated/cokuyo/v1/values_pb.js";
+import { ErrorCode, type ErrorSchema } from "../dist/generated/lirays/v1/error_pb.js";
+import { GoodbyeReason } from "../dist/generated/lirays/v1/live_pb.js";
+import type { WriteResult } from "../dist/generated/lirays/v1/publish_pb.js";
+import { Quality, Reason } from "../dist/generated/lirays/v1/values_pb.js";
 import {
-  type CokuyoError,
   type Command,
   type CommandNews,
   type Driver,
   type Following,
+  type LiraysError,
   NotConnectedError,
   NothingLeftError,
   ReplacedError,
@@ -39,7 +39,7 @@ async function result(line: Line): Promise<[number: number, result: WriteResult]
 }
 
 /** Publishes without waiting for the answer. It gives the error, if there is any. */
-function publish(driver: Driver, data: number, giveUpAfter = 10_000): Promise<CokuyoError | undefined> {
+function publish(driver: Driver, data: number, giveUpAfter = 10_000): Promise<LiraysError | undefined> {
   return soon(
     driver.publish(7, data, { giveUpAfter }).then(
       () => undefined,

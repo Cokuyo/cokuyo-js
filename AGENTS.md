@@ -1,7 +1,7 @@
-# cokuyo-js: instructions for agents
+# lirays-js: instructions for agents
 
-This repository holds the official JavaScript and TypeScript SDK of Cokuyo, the package
-`cokuyo` on npm. It is open source under the MIT license.
+This repository holds the official JavaScript and TypeScript SDK of LiRAYS, the package
+`lirays` on npm. It is open source under the MIT license.
 
 ## Layout
 
@@ -13,7 +13,7 @@ src/client.ts        connect and Client
 src/driver.ts        connectDriver and Driver, the program of an External driver
 src/commands.ts      what a driver takes to its device, and how it answers
 src/auth.ts          logging in and sessions, with a token or with the cookie of a browser
-src/api.ts           `cokuyo/api`: every service and message of the protocol
+src/api.ts           `lirays/api`: every service and message of the protocol
 src/calls.ts         the calls of a service
 src/rest.ts          the request channel; its paths come from the definitions
 src/values.ts        values and news, and how they are on the wire
@@ -35,7 +35,7 @@ examples/            programs that connect to a real server
 ## Rules
 
 - What the SDK promises is in the README, under "When the connection is lost". A change
-  there needs a test that cuts the connection. `cokuyo-rust` promises the same.
+  there needs a test that cuts the connection. `lirays-rust` promises the same.
 - A write that the server refused is never sent again. A write whose answer never came is
   never reported as done, or as not done.
 - A write is given up by the clock of the wall too. The other clock stops while a computer
@@ -50,7 +50,7 @@ examples/            programs that connect to a real server
 - A dependency needs a good reason: it is downloaded by every page.
 - Every public item has a documentation comment. Other comments are few, for what is not
   obvious.
-- Nothing here may depend on private Cokuyo code. Keep private details out of files, issues
+- Nothing here may depend on private LiRAYS code. Keep private details out of files, issues
   and pull requests: this repository is public.
 - Write everything in English.
 
