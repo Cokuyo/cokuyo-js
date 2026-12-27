@@ -1,6 +1,6 @@
 {
   "name": "lirays",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Client of the LiRAYS Scada platform: follow, read and write the variables of a plant, or connect a machine to it, in Node.js and in the browser.",
   "keywords": [
     "lirays",

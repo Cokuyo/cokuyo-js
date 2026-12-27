@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- `UpdatesService`, in `lirays/api`: the newer versions of a server, asking for one, and updating
+  its plant gateways one after another.
+
 ## 0.8.0
 
 - It speaks the protocol `lirays.v1`, of LiRAYS Scada 0.9.
